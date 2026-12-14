@@ -98,15 +98,16 @@
    </div>
    <div class="list-group list-group-flush">
        @foreach($sameIp as $other)
+       @php($otherStatus = $other->status?->value())
        <a href="/i/admin/users/show/{{ $other->id }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
            <span>
                <span class="font-weight-bold">{{ $other->username }}</span>
                <span class="small text-muted ml-2">Joined {{ $other->created_at?->diffForHumans() }}</span>
            </span>
-           @if($other->status && str_starts_with($other->status, 'delete'))
+           @if($otherStatus && str_starts_with($otherStatus, 'delete'))
            <span class="badge badge-danger">Deleted</span>
-           @elseif($other->status || $other->delete_after)
-           <span class="badge badge-warning">{{ ucfirst($other->status ?: 'Pending delete') }}</span>
+           @elseif($otherStatus || $other->delete_after)
+           <span class="badge badge-warning">{{ ucfirst($otherStatus ?: 'Pending delete') }}</span>
            @else
            <span class="badge badge-secondary">Active</span>
            @endif

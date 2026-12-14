@@ -4,11 +4,13 @@ use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis;
 
 uses(LazilyRefreshDatabase::class);
 
 beforeEach(function () {
     Cache::flush();
+    Redis::spy();
 });
 
 it('does not render markup stored in captions on the reply permalink page', function () {
@@ -17,7 +19,7 @@ it('does not render markup stored in captions on the reply permalink page', func
 
     $parent = Status::factory()->create([
         'profile_id' => $user->profile_id,
-        'caption' => '<img src=x onerror=alert(1)>parent text',
+        'caption' => '</script><script>alert(3)</script><img src=x onerror=alert(1)>parent text',
     ]);
 
     $reply = Status::factory()->create([
@@ -31,6 +33,7 @@ it('does not render markup stored in captions on the reply permalink page', func
         ->assertOk()
         ->assertSee('parent text')
         ->assertSee('reply text')
+        ->assertDontSee('</script><script>alert(3)', false)
         ->assertDontSee('<img src=x onerror', false)
         ->assertDontSee('<svg onload', false);
 });
