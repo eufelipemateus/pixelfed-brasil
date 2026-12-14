@@ -7,6 +7,8 @@ use App\Exceptions\InvalidDeliveryDestinationException;
 use App\Models\Profile;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\SignatureFormat;
+use App\Util\ActivityPub\Signatures\SignatureNegotiator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool as HttpPool;
 use Illuminate\Http\Client\Response;
@@ -64,7 +66,7 @@ class ActivityPubDeliveryService
 
     public function send(): void
     {
-        $this->queueDelivery();
+        $this->queueDelivery(false);
     }
 
     /**
@@ -73,11 +75,11 @@ class ActivityPubDeliveryService
      * remote: delivery is skipped outside production, the host is marked
      * unavailable, or the connection failed.
      *
-     * @throws InvalidDeliveryDestinationException when the inbox URL fails validation
+     * @throws InvalidDeliveryDestinationException when the inbox URL fails validation or the host has failed
      */
     public function deliver(): ?Response
     {
-        return $this->queueDelivery();
+        return $this->queueDelivery(true);
     }
 
     /**
@@ -85,7 +87,7 @@ class ActivityPubDeliveryService
      *
      * @throws InvalidDeliveryDestinationException when the inbox URL fails validation
      */
-    protected function queueDelivery(): ?Response
+    protected function queueDelivery(bool $throwWhenHostFailed = false): ?Response
     {
         if (! $this->sender) {
             throw new InvalidArgumentException('Missing ActivityPub sender.');
@@ -127,7 +129,14 @@ class ActivityPubDeliveryService
             return null;
         }
 
-        if ($domain && DeliveryHostService::isUnavailable($domain)) {
+        if ($domain && ! DeliveryHostService::allows($domain)) {
+            if ($throwWhenHostFailed && DeliveryHostService::isFailed($domain)) {
+                throw new InvalidDeliveryDestinationException(
+                    'ActivityPub destination host has failed: '.$domain,
+                    DeliveryHostService::REASON_FAILED
+                );
+            }
+
             Log::info('Skipped ActivityPub delivery to unavailable host', [
                 'profile_id' => $this->sender->id,
                 'url' => $url,
@@ -139,10 +148,14 @@ class ActivityPubDeliveryService
         try {
             $payload = self::serializePayload($this->payload);
 
+            $format = SignatureNegotiator::preferred($url);
+
             $headers = self::signedHeaders(
                 $this->sender,
                 $url,
-                $payload
+                $payload,
+                [],
+                $format
             );
 
             $response = self::sendRequest(
@@ -150,6 +163,18 @@ class ActivityPubDeliveryService
                 $payload,
                 $headers
             );
+
+            $fallback = SignatureNegotiator::fallback($format, $response->status());
+
+            if ($fallback !== null) {
+                $response = self::retryWithFormat(
+                    $this->sender,
+                    $url,
+                    $payload,
+                    [],
+                    $fallback
+                ) ?? $response;
+            }
 
             if ($domain) {
                 if ($response->serverError()) {
@@ -325,6 +350,8 @@ class ActivityPubDeliveryService
 
         $hostSuccesses = [];
 
+        $gate = [];
+
         foreach ($audience as $index => $destination) {
             $domain = null;
 
@@ -338,10 +365,14 @@ class ActivityPubDeliveryService
 
                 $domain = DeliveryHostService::domain($destination);
 
-                if ($domain && DeliveryHostService::isUnavailable($domain)) {
-                    $result['skipped']++;
+                if ($domain) {
+                    $gate[$domain] ??= DeliveryHostService::allows($domain);
 
-                    continue;
+                    if (! $gate[$domain]) {
+                        $result['skipped']++;
+
+                        continue;
+                    }
                 }
 
                 $destinationResult = self::validateDestination($destination);
@@ -386,11 +417,14 @@ class ActivityPubDeliveryService
                     }
                 }
 
+                $format = SignatureNegotiator::preferred($url);
+
                 $headers = self::signedHeaders(
                     $profile,
                     $url,
                     $payload,
-                    $extraHeaders
+                    $extraHeaders,
+                    $format
                 );
 
                 $deliveries[] = [
@@ -398,6 +432,8 @@ class ActivityPubDeliveryService
                     'url' => $url,
                     'domain' => DeliveryHostService::domain($url) ?? $domain,
                     'headers' => $headers,
+                    'extra' => $extraHeaders,
+                    'format' => $format,
                 ];
             } catch (InvalidDeliveryDestinationException $e) {
                 /*
@@ -465,26 +501,11 @@ class ActivityPubDeliveryService
              * back to that destination even when some audience entries were
              * rejected during validation/signing.
              */
-            $responses = Http::pool(
-                function (HttpPool $pool) use (
-                    $deliveries,
-                    $payload,
-                    $timeout,
-                    $connectTimeout
-                ) {
-                    foreach ($deliveries as $delivery) {
-                        $pool
-                            ->as((string) $delivery['index'])
-                            ->replaceHeaders($delivery['headers'])
-                            ->timeout($timeout)
-                            ->connectTimeout($connectTimeout)
-                            ->withoutRedirecting()
-                            ->send('POST', $delivery['url'], [
-                                'body' => $payload,
-                            ]);
-                    }
-                },
-                self::concurrency()
+            $responses = self::sendPool(
+                $deliveries,
+                $payload,
+                $timeout,
+                $connectTimeout
             );
 
             $deliveriesByIndex = [];
@@ -492,6 +513,15 @@ class ActivityPubDeliveryService
             foreach ($deliveries as $delivery) {
                 $deliveriesByIndex[(string) $delivery['index']] = $delivery;
             }
+
+            $responses = self::retryRejectedSignatures(
+                $profile,
+                $payload,
+                $responses,
+                $deliveriesByIndex,
+                $timeout,
+                $connectTimeout
+            );
 
             foreach ($responses as $index => $response) {
                 $delivery = $deliveriesByIndex[(string) $index] ?? null;
@@ -727,8 +757,11 @@ class ActivityPubDeliveryService
         Profile $profile,
         string $url,
         string $payload,
-        array $extraHeaders = []
+        array $extraHeaders = [],
+        ?SignatureFormat $format = null
     ): array {
+        $format ??= SignatureNegotiator::preferred($url);
+
         $headers = HttpSignature::sign(
             $profile,
             $url,
@@ -736,7 +769,8 @@ class ActivityPubDeliveryService
             [
                 'Content-Type' => self::CONTENT_TYPE,
                 'User-Agent' => self::userAgent(),
-            ] + $extraHeaders
+            ] + $extraHeaders,
+            $format
         );
 
         if (empty($headers)) {
@@ -757,9 +791,130 @@ class ActivityPubDeliveryService
          */
         $headers = self::parseCurlHeaders($headers);
 
-        self::assertRequiredSignatureHeaders($headers);
+        self::assertRequiredSignatureHeaders($headers, $format);
 
         return $headers;
+    }
+
+    private static function retryWithFormat(
+        Profile $profile,
+        string $url,
+        string $payload,
+        array $extraHeaders,
+        SignatureFormat $format
+    ): ?Response {
+        try {
+            $response = self::sendRequest(
+                $url,
+                $payload,
+                self::signedHeaders($profile, $url, $payload, $extraHeaders, $format)
+            );
+        } catch (Throwable $e) {
+            Log::info('ActivityPub signature fallback delivery failed', [
+                'profile_id' => $profile->id,
+                'url' => $url,
+                'format' => $format->value,
+                'exception' => $e::class,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        if ($response->successful()) {
+            SignatureNegotiator::remember($url, $format);
+        }
+
+        return $response;
+    }
+
+    private static function sendPool(
+        array $deliveries,
+        string $payload,
+        int $timeout,
+        int $connectTimeout
+    ): array {
+        return Http::pool(
+            function (HttpPool $pool) use (
+                $deliveries,
+                $payload,
+                $timeout,
+                $connectTimeout
+            ) {
+                foreach ($deliveries as $delivery) {
+                    $pool
+                        ->as((string) $delivery['index'])
+                        ->replaceHeaders($delivery['headers'])
+                        ->timeout($timeout)
+                        ->connectTimeout($connectTimeout)
+                        ->withoutRedirecting()
+                        ->send('POST', $delivery['url'], [
+                            'body' => $payload,
+                        ]);
+                }
+            },
+            self::concurrency()
+        );
+    }
+
+    private static function retryRejectedSignatures(
+        Profile $profile,
+        string $payload,
+        array $responses,
+        array $deliveriesByIndex,
+        int $timeout,
+        int $connectTimeout
+    ): array {
+        $retries = [];
+
+        foreach ($responses as $index => $response) {
+            $delivery = $deliveriesByIndex[(string) $index] ?? null;
+
+            if (! $delivery || ! $response instanceof Response) {
+                continue;
+            }
+
+            $fallback = SignatureNegotiator::fallback($delivery['format'], $response->status());
+
+            if ($fallback === null) {
+                continue;
+            }
+
+            try {
+                $delivery['headers'] = self::signedHeaders(
+                    $profile,
+                    $delivery['url'],
+                    $payload,
+                    $delivery['extra'],
+                    $fallback
+                );
+            } catch (Throwable) {
+                continue;
+            }
+
+            $delivery['format'] = $fallback;
+            $retries[(string) $index] = $delivery;
+        }
+
+        if ($retries === []) {
+            return $responses;
+        }
+
+        foreach (self::sendPool($retries, $payload, $timeout, $connectTimeout) as $index => $response) {
+            $retry = $retries[(string) $index] ?? null;
+
+            if (! $retry || ! $response instanceof Response) {
+                continue;
+            }
+
+            $responses[$index] = $response;
+
+            if ($response->successful()) {
+                SignatureNegotiator::remember($retry['url'], $retry['format']);
+            }
+        }
+
+        return $responses;
     }
 
     /**
@@ -794,22 +949,18 @@ class ActivityPubDeliveryService
      *
      * @param  array<string, string>  $headers
      */
-    private static function assertRequiredSignatureHeaders(array $headers): void
+    private static function assertRequiredSignatureHeaders(array $headers, SignatureFormat $format = SignatureFormat::Cavage): void
     {
         $normalized = array_change_key_case(
             $headers,
             CASE_LOWER
         );
 
-        foreach (
-            [
-                'host',
-                'date',
-                'digest',
-                'signature',
-                'content-type',
-            ] as $required
-        ) {
+        $requiredHeaders = $format === SignatureFormat::Rfc9421
+            ? ['content-digest', 'signature', 'signature-input', 'content-type']
+            : ['host', 'date', 'digest', 'signature', 'content-type'];
+
+        foreach ($requiredHeaders as $required) {
             if (
                 ! isset($normalized[$required])
                 || trim($normalized[$required]) === ''

@@ -5,6 +5,7 @@ namespace App\Transformer\ActivityPub;
 use App\Enums\StatusEnums;
 use App\Models\Profile;
 use App\Services\AccountService;
+use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\FeaturedCollectionService;
 use App\Util\Media\License;
@@ -111,6 +112,10 @@ class ProfileTransformer extends Fractal\TransformerAbstract
             $preferredLicense = $this->preferredLicense($profile);
             if ($preferredLicense) {
                 $res['preferredLicense'] = $preferredLicense;
+            }
+
+            if ($profile->domain === null) {
+                $res = ActorKeyService::decorateActor($res, $profile);
             }
         }
 

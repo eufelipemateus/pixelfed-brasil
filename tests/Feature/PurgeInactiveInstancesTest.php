@@ -10,6 +10,7 @@ use App\Jobs\InstancePipeline\PurgeInactiveInstanceJob;
 use App\Jobs\InstancePipeline\PurgeInactiveInstancesJob;
 use App\Jobs\MediaPipeline\MediaDeletePipeline;
 use App\Jobs\StatusPipeline\RemoteStatusDelete;
+use App\Models\ActorKey;
 use App\Models\Instance;
 use App\Models\InstanceModerationRule;
 use App\Models\Media;
@@ -163,6 +164,12 @@ class PurgeInactiveInstancesTest extends TestCase
             'domain' => $instance->domain,
             'private_key' => null,
         ]);
+        ActorKey::create([
+            'profile_id' => $profile->id,
+            'key_id' => 'https://initial-status-batch.example/users/remote#ed25519-key',
+            'algorithm' => 'ed25519',
+            'public_key' => 'remote-public-key',
+        ]);
         Status::factory()->count(3)->create([
             'profile_id' => $profile->id,
             'local' => false,
@@ -174,6 +181,7 @@ class PurgeInactiveInstancesTest extends TestCase
         Queue::assertPushed(RemoteStatusDelete::class, 2);
         Queue::assertPushed(FinalizePurgeInactiveProfileJob::class, 1);
         $this->assertNotNull(Profile::withTrashed()->find($profile->id)?->deleted_at);
+        $this->assertDatabaseMissing('actor_keys', ['profile_id' => $profile->id]);
     }
 
     public function test_freshly_queued_profile_is_not_dispatched_twice(): void

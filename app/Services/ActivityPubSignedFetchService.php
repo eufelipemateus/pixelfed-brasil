@@ -7,6 +7,9 @@ use App\Jobs\ProfilePipeline\SigningActorDiscoveryPipeline;
 use App\Models\Profile;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\Rfc9421;
+use App\Util\ActivityPub\Signatures\SignatureFormat;
+use App\Util\ActivityPub\Signatures\SignatureNegotiator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -46,41 +49,33 @@ class ActivityPubSignedFetchService
      */
     public static function verify(Request $request): ?Profile
     {
-        $signature = $request->header('Signature');
+        $headers = $request->headers->all();
+        $signature = HttpSignature::inspect($headers);
 
-        if (! is_string($signature) || trim($signature) === '') {
+        if ($signature === null) {
             return null;
         }
 
-        $signatureData = HttpSignature::parseSignatureHeader($signature);
-
-        if (
-            isset($signatureData['error'])
-            || ! isset($signatureData['keyId'], $signatureData['headers'], $signatureData['signature'])
-        ) {
-            return null;
-        }
-
-        if (
-            isset($signatureData['algorithm'])
-            && ! in_array(strtolower($signatureData['algorithm']), self::SUPPORTED_ALGORITHMS, true)
-        ) {
-            return null;
-        }
-
-        $signed = preg_split('/\s+/', strtolower(trim($signatureData['headers']))) ?: [];
-
-        foreach (self::REQUIRED_SIGNED_HEADERS as $required) {
-            if (! in_array($required, $signed, true)) {
+        if ($signature->format === SignatureFormat::Cavage) {
+            if (
+                $signature->algorithm !== null
+                && ! in_array($signature->algorithm, self::SUPPORTED_ALGORITHMS, true)
+            ) {
                 return null;
             }
-        }
 
-        if (! self::hasFreshDate($request->header('Date'))) {
+            if (! $signature->coversAll(self::REQUIRED_SIGNED_HEADERS)) {
+                return null;
+            }
+
+            if (! self::hasFreshDate($request->header('Date'))) {
+                return null;
+            }
+        } elseif (! Rfc9421::coversTarget($signature)) {
             return null;
         }
 
-        $keyId = Helpers::validateUrl($signatureData['keyId']);
+        $keyId = Helpers::validateUrl($signature->keyId);
 
         if (! $keyId) {
             return null;
@@ -96,9 +91,7 @@ class ActivityPubSignedFetchService
             return null;
         }
 
-        $signer = Profile::whereKeyId($keyId)
-            ->whereNotNull('domain')
-            ->first();
+        $signer = ActorKeyService::profileForKeyId($keyId, true);
 
         if (! $signer) {
             self::discover($keyId);
@@ -115,26 +108,26 @@ class ActivityPubSignedFetchService
             return null;
         }
 
-        $publicKey = openssl_pkey_get_public($signer->public_key);
+        $key = ActorKeyService::verificationKey($signer, $keyId);
 
-        if (! $publicKey) {
+        if (! $key) {
             return null;
         }
 
-        try {
-            [$verified] = HttpSignature::verify(
-                $publicKey,
-                $signatureData,
-                $request->headers->all(),
-                $request->getRequestUri(),
-                '',
-                'get'
-            );
-        } catch (Throwable) {
-            return null;
-        }
+        $verified = HttpSignature::verifyRequest(
+            $key,
+            $signature,
+            $headers,
+            'get',
+            $request->getRequestUri(),
+            null,
+            [
+                'max_age' => 43200,
+                'require_digest' => false,
+            ]
+        );
 
-        if ($verified !== 1) {
+        if (! $verified) {
             // The signer may have rotated its key since we last fetched it.
             if (Helpers::needsFetch($signer)) {
                 self::discover($keyId);
@@ -142,6 +135,8 @@ class ActivityPubSignedFetchService
 
             return null;
         }
+
+        SignatureNegotiator::observeInbound($keyId, $signature->format);
 
         return $signer;
     }

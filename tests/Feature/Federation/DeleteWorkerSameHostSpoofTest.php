@@ -4,6 +4,7 @@ use App\Jobs\DeletePipeline\DeleteRemoteProfilePipeline;
 use App\Jobs\InboxPipeline\ActivityHandler;
 use App\Jobs\InboxPipeline\DeleteWorker;
 use App\Jobs\StoryPipeline\StoryExpire;
+use App\Models\Instance;
 use App\Models\Profile;
 use App\Models\Story;
 use App\Util\ActivityPub\Helpers;
@@ -147,7 +148,8 @@ describe('account deletes', function () {
 
         dwsRun($mallory, dwsDelete($mallory['url'], $mallory['url']));
 
-        expect(dwsDeletedProfileIds())->toBe([$mallory['profile']->id]);
+        expect(dwsDeletedProfileIds())->toBe([$mallory['profile']->id])
+            ->and(Instance::whereDomain('remote.example')->whereNotNull('last_active_at')->exists())->toBeTrue();
     });
 
     it('rejects a Delete for another same-host account signed with a valid key', function () {

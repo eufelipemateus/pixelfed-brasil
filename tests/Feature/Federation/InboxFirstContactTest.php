@@ -281,7 +281,8 @@ describe('first contact', function () {
         fcInProduction(fn () => (new InboxWorker($headers, $body))->handle());
         fcRunHandlers();
 
-        expect(QuoteAuthorization::approved()->count())->toBe(1)
+        expect(Instance::whereDomain('remote.example')->whereNotNull('last_active_at')->exists())->toBeTrue()
+            ->and(QuoteAuthorization::approved()->count())->toBe(1)
             ->and(fcSentOfType('Accept'))->toHaveCount(1);
     });
 
