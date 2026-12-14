@@ -4,6 +4,7 @@ namespace App\Casts;
 
 use App\Enums\StatusEnums;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @link     https://github.com/eufelipemateus/pixelfed
  */
-class StatusEnumCast implements CastsAttributes
+class StatusEnumCast implements CastsAttributes, SerializesCastableAttributes
 {
     /**
      * Cast the stored value into a StatusEnums enum.
@@ -40,5 +41,13 @@ class StatusEnumCast implements CastsAttributes
     public function set($model, string $key, $value, array $attributes): ?string
     {
         return $value instanceof StatusEnums ? $value->value() : $value;
+    }
+
+    /**
+     * Keep model arrays and JSON compatible with the stored status values.
+     */
+    public function serialize(Model $model, string $key, mixed $value, array $attributes): ?string
+    {
+        return $value?->value();
     }
 }
