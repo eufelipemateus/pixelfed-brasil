@@ -9,6 +9,7 @@ use App\Util\Media\Blurhash;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class InstanceService
 {
@@ -20,6 +21,8 @@ class InstanceService
 
     const CACHE_KEY_NSFW_DOMAINS = 'instances:auto_cw:domains';
 
+    const CACHE_KEY_ALLOWED_DOMAINS = 'instances:allowed:domains';
+
     const CACHE_KEY_STATS = 'pf:services:instances:stats';
 
     const CACHE_KEY_TOTAL_POSTS = 'pf:services:instances:self:total-posts';
@@ -29,6 +32,10 @@ class InstanceService
     const CACHE_KEY_API_PEERS_LIST = 'pf:services:instance:api:peers:list:v0';
 
     const CACHE_KEY_SHARED_INBOXES_PUBLIC = 'pf:services:instance:shared-inboxes-public';
+
+    const SEEN_KEY = 'pf:services:instance:seen:';
+
+    const SEEN_TTL = 3600;
 
     public function __construct()
     {
@@ -80,6 +87,23 @@ class InstanceService
         });
     }
 
+    public static function getAllowedDomains(): array
+    {
+        return Cache::remember(self::CACHE_KEY_ALLOWED_DOMAINS, 1209600, function () {
+            return Instance::query()
+                ->where('allowlisted', true)
+                ->where('banned', false)
+                ->orderBy('domain')
+                ->get(['domain', 'allow_subdomains'])
+                ->map(fn (Instance $instance) => [
+                    'domain' => strtolower((string) $instance->domain),
+                    'subdomains' => (bool) $instance->allow_subdomains,
+                ])
+                ->values()
+                ->all();
+        });
+    }
+
     public static function software($domain)
     {
         $key = 'instances:software:'.strtolower($domain);
@@ -118,15 +142,46 @@ class InstanceService
         Cache::forget(self::CACHE_KEY_BANNED_DOMAINS);
         Cache::forget(self::CACHE_KEY_UNLISTED_DOMAINS);
         Cache::forget(self::CACHE_KEY_NSFW_DOMAINS);
+        Cache::forget(self::CACHE_KEY_ALLOWED_DOMAINS);
         Cache::forget(self::CACHE_KEY_STATS);
         Cache::forget(self::CACHE_KEY_API_PEERS_LIST);
         Cache::forget(self::CACHE_KEY_SHARED_INBOXES_PUBLIC);
+        PopularAccountsService::forget();
 
         self::getBannedDomains();
         self::getUnlistedDomains();
         self::getNsfwDomains();
 
         return true;
+    }
+
+    public static function forgetDomain(string $domain): void
+    {
+        $domain = strtolower($domain);
+        Cache::forget(self::CACHE_KEY_BY_DOMAIN.$domain);
+        Cache::forget('instances:software:'.$domain);
+    }
+
+    public static function seen(mixed $actor): void
+    {
+        if (is_array($actor)) {
+            $actor = $actor['id'] ?? null;
+        }
+
+        $domain = is_string($actor) ? DeliveryHostService::domain($actor) : null;
+
+        if (! $domain) {
+            return;
+        }
+
+        try {
+            if (! Cache::add(self::SEEN_KEY.$domain, 1, self::SEEN_TTL)) {
+                return;
+            }
+
+            Instance::query()->where('domain', $domain)->update(['last_seen_at' => now()]);
+        } catch (Throwable) {
+        }
     }
 
     public static function totalLocalStatuses()

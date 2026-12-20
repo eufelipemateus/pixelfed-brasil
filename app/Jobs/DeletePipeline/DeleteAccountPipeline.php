@@ -15,6 +15,7 @@ use App\Models\Conversation;
 use App\Models\CustomFilter;
 use App\Models\DirectMessage;
 use App\Models\EmailVerification;
+use App\Models\EmojiPreference;
 use App\Models\FeatureAuthorization;
 use App\Models\Follower;
 use App\Models\FollowRequest;
@@ -28,6 +29,7 @@ use App\Models\OauthClient;
 use App\Models\Poll;
 use App\Models\PollVote;
 use App\Models\Portfolio;
+use App\Models\PortfolioItem;
 use App\Models\Profile;
 use App\Models\ProfileAlias;
 use App\Models\ProfileMigration;
@@ -52,8 +54,11 @@ use App\Services\AccountRevocationService;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\DiscoverFeedService;
 use App\Services\FollowerService;
+use App\Services\ProfileFieldService;
 use App\Services\PublicTimelineService;
+use App\Services\StarterKitService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -144,6 +149,8 @@ class DeleteAccountPipeline implements ShouldQueue
 
         CustomFilter::whereProfileId($id)->delete();
 
+        EmojiPreference::query()->where('profile_id', $id)->delete();
+
         StatusView::whereProfileId($id)->delete();
 
         // Purge edit history (prior caption/CW versions). status_edits has no
@@ -151,6 +158,8 @@ class DeleteAccountPipeline implements ShouldQueue
         StatusEdit::whereProfileId($id)->delete();
 
         ProfileAlias::whereProfileId($id)->delete();
+
+        ProfileFieldService::purge((int) $id);
 
         ProfileMigration::whereProfileId($id)->delete();
 
@@ -168,6 +177,7 @@ class DeleteAccountPipeline implements ShouldQueue
 
         Poll::whereProfileId($id)->delete();
 
+        PortfolioItem::whereIn('portfolio_id', Portfolio::whereProfileId($id)->pluck('id'))->delete();
         Portfolio::whereProfileId($id)->delete();
 
         ImportPost::whereProfileId($id)->delete();
@@ -224,6 +234,8 @@ class DeleteAccountPipeline implements ShouldQueue
         });
         CollectionItemRemoval::whereProfileId($id)->delete();
         CollectionService::forgetCollectPolicy((int) $id);
+        StarterKitService::purgeProfile((int) $id);
+        DiscoverFeedService::purgeProfile((int) $id);
         Contact::whereUserId($user->id)->delete();
         HashtagFollow::whereUserId($user->id)->delete();
         OauthClient::whereUserId($user->id)->delete();

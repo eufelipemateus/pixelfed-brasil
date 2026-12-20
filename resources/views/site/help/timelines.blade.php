@@ -1,35 +1,29 @@
-@extends('site.help.partial.template', ['breadcrumb'=> __("helpcenter.timelines") ])
+@extends('layouts.docs')
 
-@section('section')
+@section('title', __('helpcenter.timelines'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Timelines show posts in the order they were shared. No algorithm decides what you see.')
+@section('description', 'The difference between the Home, Local and Network feeds.')
 
-	<div class="title">
-		<h3 class="font-weight-bold">{{ __("helpcenter.timelines")  }}</h3>
-	</div>
-	<hr>
-	<p class="lead">{{ __('helpcenter.timelineSubTitle')  }}</p>
+@section('content')
+<div class="prose-doc">
+    <p>Use the feed switcher at the top of your home page to change feeds.</p>
+    <dl>
+        <dt>Home</dt>
+        <dd>Posts from people and hashtags you follow.</dd>
+        <dt>Local</dt>
+        <dd>Public posts from everyone on {{ config('pixelfed.domain.app') }}.</dd>
+        @if ((bool) config_cache('federation.network_timeline'))
+            <dt>Network</dt>
+            <dd>Public posts from other servers that people here follow. These posts are not moderated by this server first.</dd>
+        @endif
+    </dl>
 
-	<ul class="list-unstyled">
-		<li class="lead mb-2">
-			<span class="font-weight-bold"><i class="fas fa-home mr-2"></i> Home</span>
-			<span class="px-2">&mdash;</span>
-			<span class="font-weight-light">{{ __('helpcenter.timelineHome')  }}</span>
-		</li>
-		<li class="lead mb-2">
-			<span class="font-weight-bold"><i class="fas fa-stream mr-2"></i> Public</span>
-			<span class="px-2">&mdash;</span>
-			<span class="font-weight-light">{{ __('helpcenter.timelinePublic') }}</span>
-		</li>
-		<li class="lead">
-			<span class="font-weight-bold"><i class="fas fa-globe mr-2"></i> Network</span>
-			<span class="px-2">&mdash;</span>
-			<span class="font-weight-light">{{ __('helpcenter.timelineNetwork') }}</span>
-		</li>
-	</ul>
-	<div class="py-3"></div>
-	<div class="card bg-primary border-primary" style="box-shadow: none !important;border: 3px solid #08d!important;">
-		<div class="card-header text-light font-weight-bold h4 p-4 bg-primary">{{ __('helpcenter.timelineTips') }}</div>
-		<div class="card-body bg-white p-3">
-			{!! __('helpcenter.timelineTipsContent') !!}
-		</div>
-	</div>
+    <h2>Tips</h2>
+    <ul>
+        <li>Mute or block accounts to keep them out of your feeds. See <a href="/site/kb/blocking-accounts">muting and blocking</a>.</li>
+        <li>Share a post as <strong>Unlisted</strong> to keep it out of the Local and Network feeds.</li>
+        <li>Hide posts with words you don't want to see using <a href="/settings/filters">Filters</a>.</li>
+    </ul>
+</div>
 @endsection

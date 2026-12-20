@@ -19,7 +19,7 @@ class UserResource extends JsonResource
 
         return [
             ...parent::toArray($request),
-            'status' => $status?->value(),
+            'status' => $status,
         ];
     }
 }

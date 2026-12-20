@@ -31,10 +31,6 @@
 /public/build
 /packages/
 
-# Psalm reports and cache
-/storage/psalm-reports
-/psalm.sarif.json
-/.psalm-cache
 
 
 # Exceptions - these *MUST* be last

@@ -26,7 +26,7 @@ class AdminProfile extends JsonResource
     {
         $res = AccountService::get($this->id, true);
         $res['domain'] = $this->domain;
-        $res['status'] = $this->status?->value();
+        $res['status'] = $this->status;
         $res['limits'] = [
             'exist' => $this->cw || $this->unlisted || $this->no_autolink,
             'autocw' => (bool) $this->cw,

@@ -6,6 +6,7 @@ use App\Http\Middleware\Admin;
 use App\Http\Middleware\Api\Admin as ApiAdmin;
 use App\Http\Middleware\DangerZone;
 use App\Http\Middleware\EmailVerificationCheck;
+use App\Http\Middleware\EnforceSignedFetch;
 use App\Http\Middleware\FrameGuard;
 use App\Http\Middleware\GrantFirstPartyToken;
 use App\Http\Middleware\Localization;
@@ -13,6 +14,9 @@ use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RefreshSessionActivity;
 use App\Http\Middleware\RegistrationIpGuard;
 use App\Http\Middleware\RestrictedAccess;
+use App\Http\Middleware\Staff;
+use App\Http\Middleware\SuspendedAccount;
+use App\Http\Middleware\TrackOauthAppUsage;
 use App\Http\Middleware\TwoFactorAuth;
 use App\Services\PendingLoginService;
 use Illuminate\Auth\AuthenticationException;
@@ -30,6 +34,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
+use Illuminate\Foundation\ViteManifestNotFoundException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Middleware\HandleCors;
@@ -100,6 +105,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
             Analytics::class,
             RefreshSessionActivity::class,
             'restricted',
+            SuspendedAccount::class,
+            EnforceSignedFetch::class,
         ]);
 
         $middleware->group('oauth-web', [
@@ -118,15 +125,20 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             'bindings',
             GrantFirstPartyToken::class,
+            'restricted',
+            SuspendedAccount::class,
+            TrackOauthAppUsage::class,
         ]);
 
         $middleware->preventRequestForgery(except: [
             'oauth/token',
+            'share-target',
         ]);
 
         $middleware->alias([
             'api.admin' => ApiAdmin::class,
             'admin' => Admin::class,
+            'staff' => Staff::class,
             'auth' => Authenticate::class,
             'auth.basic' => AuthenticateWithBasicAuth::class,
             'bindings' => SubstituteBindings::class,
@@ -203,6 +215,20 @@ $app = Application::configure(basePath: dirname(__DIR__))
             ]);
         });
 
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if ($request->expectsJson()) {
+                return null;
+            }
+
+            for ($cause = $e; $cause; $cause = $cause->getPrevious()) {
+                if ($cause instanceof ViteManifestNotFoundException) {
+                    return response()->view('errors.build-missing', [], 503);
+                }
+            }
+
+            return null;
+        });
+
         $exceptions->render(function (HttpException $e, Request $request) {
             if ($e->getStatusCode() !== 403 || ! $e->getPrevious() instanceof InvalidAuthTokenException) {
                 return null;
@@ -212,14 +238,12 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            // A stale/reused auth_token (double submit or another tab) cannot
-            // be replayed. Restart the original authorization request instead.
+            // Restart only an authorization request from this host after a stale token.
             $previous = parse_url((string) $request->headers->get('referer'));
-
-            if (! is_array($previous) ||
-                ! in_array(strtolower($previous['scheme'] ?? ''), ['http', 'https'], true) ||
-                strcasecmp($previous['host'] ?? '', $request->getHost()) !== 0 ||
-                ($previous['path'] ?? '') !== '/oauth/authorize') {
+            if (! is_array($previous)
+                || ! in_array(strtolower($previous['scheme'] ?? ''), ['http', 'https'], true)
+                || strcasecmp($previous['host'] ?? '', $request->getHost()) !== 0
+                || ($previous['path'] ?? '') !== '/oauth/authorize') {
                 return null;
             }
 

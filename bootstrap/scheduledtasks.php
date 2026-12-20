@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\OauthAppPipeline\OauthAppStats;
+use App\Services\Admin\DiagnosticsService;
 use Illuminate\Console\Scheduling\Schedule;
 
 /*
@@ -18,15 +20,21 @@ $schedule->command('media:optimize')->hourlyAt(40)->onOneServer();
 $schedule->command('media:gc')->hourlyAt(5)->onOneServer();
 $schedule->command('horizon:snapshot')->everyFiveMinutes()->onOneServer();
 $schedule->command('story:gc')->everyFiveMinutes()->onOneServer();
+$schedule->command('story:repair-index')->everyTenMinutes()->onOneServer()->withoutOverlapping(10);
 $schedule->command('gc:failedjobs')->dailyAt(3)->onOneServer();
 $schedule->command('gc:passwordreset')->dailyAt('09:41')->onOneServer();
 $schedule->command('gc:sessions')->twiceDaily(13, 23)->onOneServer();
 $schedule->command('storage:maintenance')->dailyAt('04:15')->onOneServer();
 $schedule->command('app:weekly-instance-scan')->weeklyOn(2, '4:20')->onOneServer();
 $schedule->command('app:define-popular-users')->monthlyOn(1, '08:00')->onOneServer();
+$schedule->command('app:collections-prune-remote')->weeklyOn(4, '4:35')->onOneServer()->withoutOverlapping(720);
+$schedule->command('app:starter-kits-prune-remote')->weeklyOn(4, '4:50')->onOneServer()->withoutOverlapping(720);
 $schedule->command('app:cleanup-expired-app-registrations')->dailyAt(1)->onOneServer();
 $schedule->command('passport:purge')->everyFourHours(20)->onOneServer();
+$schedule->job(new OauthAppStats, 'low')->dailyAt('02:35')->onOneServer();
+$schedule->call(fn () => DiagnosticsService::heartbeat())->everyMinute()->name('diagnostics:heartbeat')->onOneServer();
 $schedule->command('notifications:prune-old')->everySixHours(33)->onOneServer()->withoutOverlapping(360);
+$schedule->command('app:suspension-maintenance')->everyFiveMinutes()->onOneServer()->withoutOverlapping(30);
 
 if ((bool) config_cache('pixelfed.cloud_storage') && (bool) config_cache('media.delete_local_after_cloud')) {
     // Upload any local stragglers to cloud and GC verified local copies.
@@ -45,6 +53,13 @@ if (config('import.instagram.enabled')) {
 }
 
 $schedule->command('app:hashtag-cached-count-update')->hourlyAt(25)->onOneServer();
+$schedule->command('app:group-like-digests')->hourlyAt(12)->onOneServer()->withoutOverlapping(60);
+$schedule->command('app:group-image-copies')->hourlyAt(47)->onOneServer()->withoutOverlapping(60);
+$schedule->command('discover:rank')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(30);
+$schedule->command('discover:prune')->dailyAt('04:20')->onOneServer();
+$schedule->command('announcements:sync')->weeklyOn(1, '4:05')->onOneServer();
+$schedule->command('app:profile-links-recheck')->dailyAt('05:10')->onOneServer()->withoutOverlapping(120);
+$schedule->command('app:status-fetchers-prune')->dailyAt('05:40')->onOneServer()->withoutOverlapping(60);
 $schedule->command('app:account-post-count-stat-update')->everySixHours(25)->onOneServer();
 
 if ((bool) config('scheduledtasks.account_storage_reconcile')) {

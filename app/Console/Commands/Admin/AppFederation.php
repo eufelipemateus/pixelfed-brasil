@@ -1961,7 +1961,7 @@ class AppFederation extends Command
         }
 
         if (! StatusEnums::isActive($local->status)) {
-            $issues[] = 'status='.$local->status->value();
+            $issues[] = 'status='.$local->status ?? 'null';
         }
 
         if (! $this->samePem($local->public_key, $doc['publicKey']['publicKeyPem'])) {

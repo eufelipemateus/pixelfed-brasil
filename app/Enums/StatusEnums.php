@@ -2,46 +2,23 @@
 
 namespace App\Enums;
 
-enum StatusEnums
+/** Database status values shared with upstream's nullable string columns. */
+final class StatusEnums
 {
-    case DISABLED;
-    case DELETED;
-    case ACTIVE;
-    case DELETE_QUEUE;
-    case SUSPENDED;
-    case BANNED;
+    public const ACTIVE = null;
 
-    public function value(): ?string
-    {
-        return match ($this) {
-            self::DISABLED => 'disabled',
-            self::DELETED => 'deleted',
-            self::DELETE_QUEUE => 'delete',
-            self::SUSPENDED => 'suspended',
-            self::BANNED => 'banned',
-            self::ACTIVE => null,
-        };
-    }
+    public const DISABLED = 'disabled';
 
-    public static function fromValue(?string $value): ?self
-    {
-        return match ($value) {
-            'disabled' => self::DISABLED,
-            'deleted' => self::DELETED,
-            'delete' => self::DELETE_QUEUE,
-            'suspended' => self::SUSPENDED,
-            'banned' => self::BANNED,
-            null => self::ACTIVE,
-            default => null,
-        };
-    }
+    public const DELETED = 'deleted';
 
-    /**
-     * Active rows are stored as NULL in the database but are exposed by the
-     * local cast as ACTIVE. Accept both forms for code shared with upstream.
-     */
-    public static function isActive(?self $status): bool
+    public const DELETE_QUEUE = 'delete';
+
+    public const SUSPENDED = 'suspended';
+
+    public const BANNED = 'banned';
+
+    public static function isActive(?string $status): bool
     {
-        return $status === null || $status === self::ACTIVE;
+        return $status === self::ACTIVE;
     }
 }

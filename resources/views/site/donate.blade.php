@@ -1,58 +1,33 @@
-@extends('layouts.app')
+@extends('layouts.docs')
 
-@section('title', __('site.donate_title') ?? 'Doação')
+@section('bare', true)
+@section('title', __('site.donate_title'))
+@section('description', strip_tags(__('site.donate_intro')))
+@section('lead', strip_tags(__('site.donate_intro')))
 
 @section('content')
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-10 text-center">
-            <h1 class="display-4 font-weight-bold mb-4">{{ __('site.donate_title') }}</h1>
-            <p class="lead text-secondary mb-5">
-                {!! __('site.donate_intro') !!}
-            </p>
-
-            <div class="card shadow-lg donate-card p-5 mb-5 border-0">
-                <div class="row align-items-center text-left text-md-center">
-                    <div class="col-12">
-                        <img src="/img/pixelfed-icon-color.svg" width="80" class="mb-4" alt="Pixelfed Logo">
-                        <h2 class="font-weight-bold">Apoia.se/pixelfedbrasil</h2>
-                        <p class="h5 font-weight-light mb-4">{{ __('site.donate_monthly_help') }}</p>
-
-                        <div class="py-3">
-                            <a href="https://apoia.se/pixelfedbrasil" target="_blank" rel="noopener" class="apoia-btn shadow-lg" style="background: #ff6600; color: #fff; border-radius: 30px; padding: 18px 36px; font-size: 1.2rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; display: inline-block; transition: background 0.2s;">
-                                {{ __('site.donate_button') }}
-                            </a>
-                        </div>
-
-                        <p class="small text-muted mt-3">
-                            {{ __('site.donate_redirect_notice') }}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="row mt-5 text-left">
-                <div class="col-md-4">
-                    <div class="p-3">
-                        <h5 class="font-weight-bold">{{ __('site.donate_server_title') }}</h5>
-                        <p class="small text-muted">{{ __('site.donate_server_desc') }}</p>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="p-3">
-                        <h5 class="font-weight-bold">{{ __('site.donate_storage_title') }}</h5>
-                        <p class="small text-muted">{{ __('site.donate_storage_desc') }}</p>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="p-3">
-                        <h5 class="font-weight-bold">{{ __('site.donate_maintenance_title') }}</h5>
-                        <p class="small text-muted">{!! __('site.donate_maintenance_desc') !!}</p>
-                    </div>
-                </div>
-            </div>
-
-        </div>
+    <div class="rounded-[28px] bg-tile p-6 text-center sm:p-10">
+        <img src="/img/pixelfed-icon-color.svg" width="80" height="80" class="mx-auto mb-5" alt="Pixelfed Brasil">
+        <h2 class="font-display text-[26px] font-bold">Apoia.se/pixelfedbrasil</h2>
+        <p class="mt-3 text-body-lg text-mute">{{ __('site.donate_monthly_help') }}</p>
+        <a href="https://apoia.se/pixelfedbrasil" target="_blank" rel="noopener noreferrer" class="mt-6 inline-flex min-h-12 items-center justify-center rounded-full bg-ink px-7 text-[16px] font-semibold text-bg">
+            {{ __('site.donate_button') }}
+        </a>
+        <p class="mt-4 text-small text-mute">{{ __('site.donate_redirect_notice') }}</p>
     </div>
-</div>
+
+    <div class="mt-8 grid gap-4 sm:grid-cols-3">
+        <section class="rounded-2xl bg-tile p-5">
+            <h2 class="font-semibold">{{ __('site.donate_server_title') }}</h2>
+            <p class="mt-2 text-small text-mute">{{ __('site.donate_server_desc') }}</p>
+        </section>
+        <section class="rounded-2xl bg-tile p-5">
+            <h2 class="font-semibold">{{ __('site.donate_storage_title') }}</h2>
+            <p class="mt-2 text-small text-mute">{{ __('site.donate_storage_desc') }}</p>
+        </section>
+        <section class="rounded-2xl bg-tile p-5">
+            <h2 class="font-semibold">{{ __('site.donate_maintenance_title') }}</h2>
+            <p class="mt-2 text-small text-mute">{{ strip_tags(__('site.donate_maintenance_desc')) }}</p>
+        </section>
+    </div>
 @endsection

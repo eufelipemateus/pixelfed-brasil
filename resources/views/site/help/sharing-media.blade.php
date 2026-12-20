@@ -1,220 +1,87 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Sharing Photos & Videos'])
+@extends('layouts.docs')
 
+@php
+$types = collect(explode(',', (string) config_cache('pixelfed.media_types')))
+->map(fn ($type) => strtoupper(trim(\Illuminate\Support\Str::after($type, '/'))))
+->filter()
+->unique()
+->values();
+$maxSize = (int) config_cache('pixelfed.max_photo_size');
+@endphp
 
-@section('section')
-    <script type="application/ld+json">
-    {!! json_encode([
-        '@@context' => 'https://schema.org',
-        '@type' => 'FAQPage',
-        'mainEntity' => [
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howCreatePostAask"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howCreatePostAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howAddMultiplePhotosAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howAddMultiplePhotosAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howCaptionBeforeSharePhotoAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howCaptionBeforeSharePhotoAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howAddFilterAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howAddFilterAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howAddDescriptionPhotoAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howAddDescriptionPhotoAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howMediaTypesCanUploadAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howMediaTypesCanUploadAnswer") . ' ' . implode(', ', explode(',', config_cache('pixelfed.media_types'))),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howDisablecommentsAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howDisablecommentsAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howManyTagMentionAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howManyTagMentionAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.whatArchiveMeanAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.whatArchiveMeanAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howArchivePostAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howArchivePostAnswer"),
-                ],
-            ],
-            [
-                '@type' => 'Question',
-                'name' => __("helpcenter.howUnarchivePostAsk"),
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => __("helpcenter.howUnarchivePostAnswer"),
-                ],
-            ],
-        ]
-    ]) !!}
-    </script>
+@section('title', __('helpcenter.sharingMedia'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Post photos and videos, add captions and descriptions, and choose who sees them.')
+@section('description', 'How to share photos and videos, write captions and alt text, and control who can comment.')
 
-	<div class="title">
-		<h3 class="font-weight-bold">{{ __("helpcenter.sharingMediaTitle")  }}</h3>
-	</div>
-	<hr>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse1" role="button" aria-expanded="false" aria-controls="collapse1">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __("helpcenter.howCreatePostAask") }}
-		</a>
-		<div class="collapse" id="collapse1">
-			{!! __("helpcenter.howCreatePostAnswer") !!}
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse2" role="button" aria-expanded="false" aria-controls="collapse2">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __("helpcenter.howAddMultiplePhotosAsk") }}
-		</a>
-		<div class="collapse" id="collapse2">
-			<div>
-                {{ __("helpcenter.howAddMultiplePhotosAnswer") }}
-            </div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse3" role="button" aria-expanded="false" aria-controls="collapse3">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __("helpcenter.howCaptionBeforeSharePhotoAsk") }}
-		</a>
-		<div class="collapse" id="collapse3">
-			{!! __("helpcenter.howCaptionBeforeSharePhotoAnswer") !!}
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse4" role="button" aria-expanded="false" aria-controls="collapse4">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __("helpcenter.howAddFilterAsk") }}
-		</a>
-		<div class="collapse" id="collapse4">
-			{!! __("helpcenter.howAddFilterAnswer") !!}
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse5" role="button" aria-expanded="false" aria-controls="collapse5">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __("helpcenter.howAddDescriptionPhotoAsk") }}
-		</a>
-		<div class="collapse" id="collapse5">
-			{!! __("helpcenter.howAddDescriptionPhotoAnswer") !!}
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse6" role="button" aria-expanded="false" aria-controls="collapse6">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __("helpcenter.howMediaTypesCanUploadAsk") }}
-		</a>
-		<div class="collapse" id="collapse6">
-			<div>
-				{{ __("helpcenter.howMediaTypesCanUploadAnswer") }}
-				<ul>
-					@foreach(explode(',', config_cache('pixelfed.media_types')) as $type)
-					<li class="font-weight-bold">{{$type}}</li>
-					@endforeach
-				</ul>
-			</div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse10" role="button" aria-expanded="false" aria-controls="collapse10">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{  __('helpcenter.howDisablecommentsAsk') }}
-		</a>
-		<div class="collapse" id="collapse10">
-            {!! __('helpcenter.howDisablecommentsAnswer') !!}
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse11" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __('helpcenter.howManyTagMentionAsk') }}
-		</a>
-		<div class="collapse" id="collapse11">
-			<div>
-				{{ __('helpcenter.howManyTagMentionAnswer')  }}
-			</div>
-		</div>
-	</p>
-
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse12" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __('helpcenter.whatArchiveMeanAsk') }}
-		</a>
-		<div class="collapse" id="collapse12">
-			{!! __('helpcenter.whatArchiveMeanAnswer') !!}
-		</div>
-	</p>
-
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse13" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __('helpcenter.howArchivePostAsk') }}
-		</a>
-		<div class="collapse" id="collapse13">
-			{!! __('helpcenter.howArchivePostAnswer') !!}
-		</div>
-	</p>
-
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse14" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			{{ __('helpcenter.howUnarchivePostAsk') }}
-		</a>
-		<div class="collapse" id="collapse14">
-			{!! __('helpcenter.howUnarchivePostAnswer') !!}
-		</div>
-	</p>
-
+@section('content')
+<div class="prose-doc">
+    <details>
+        <summary>How do I create a post?</summary>
+        <ol>
+            <li>Select the camera button in the navigation, or go to <a href="/compose">{{ config('pixelfed.domain.app') }}/compose</a>.</li>
+            <li>Choose the photos or videos you want to share.</li>
+            <li>Add a caption, descriptions, a place and anything else you like.</li>
+            <li>Select <strong>Share</strong>.</li>
+        </ol>
+    </details>
+    <details>
+        <summary>How many photos or videos can I add to one post?</summary>
+        <p>Up to <strong>{{ (int) config_cache('pixelfed.max_album_length') }}</strong>. Select several files at once, or add them one at a time.</p>
+    </details>
+    <details>
+        <summary>How do I edit a photo before sharing it?</summary>
+        <p>Select <strong>Edit</strong> on a photo in the composer. The editor has three tools:</p>
+        <ul>
+            <li><strong>Crop</strong>: pick a shape like Square or 4:5, drag the corners, straighten, rotate and flip.</li>
+            <li><strong>Filters</strong>: pick one of {{ count(\App\Util\Media\Filter::names()) }} filters and set its strength.</li>
+            <li><strong>Adjust</strong>: brightness, contrast, saturation, warmth, tint, highlights, shadows, fade, vignette, sharpen and grain.</li>
+        </ul>
+        <p>Hold the eye button to compare with the original. Your edits are saved into a new copy of the photo before it uploads, so everyone sees the same result. Camera details like the camera and lens are kept, but location is not.</p>
+        <p>Photos upload when you select <strong>Share</strong>, so you can keep editing until then. Photos you don't edit upload exactly as they are.</p>
+    </details>
+    <details>
+        <summary>How long can a caption be?</summary>
+        <p>Captions are optional and can be up to <strong>{{ (int) config_cache('pixelfed.max_caption_length') }}</strong> characters. You can mention up to {{ \App\Models\Status::MAX_MENTIONS }} people and use up to {{ \App\Models\Status::MAX_HASHTAGS }} hashtags.</p>
+    </details>
+    <details>
+        <summary>How do I describe a photo for people who can't see it?</summary>
+        <p>Each photo and video has a description field, sometimes called alt text. Screen readers read it aloud, and other servers receive it with your post. Descriptions can be up to {{ (int) config_cache('pixelfed.max_altext_length') }} characters.</p>
+        <p>To always require a description before you share, turn on <strong>Require image descriptions</strong> in <a href="/settings/media">Media settings</a>.</p>
+    </details>
+    <details>
+        <summary>What can I upload?</summary>
+        <p>This server accepts {{ $types->join(', ', ' and ') }} files
+            @if ($maxSize > 0) up to {{ $maxSize >= 1024 ? round($maxSize / 1024).' MB' : $maxSize.' KB' }} each
+            @endif
+            .
+        </p>
+    </details>
+    <details>
+        <summary>Who can see my post?</summary>
+        <p>Pick an audience before you share:</p>
+        <ul>
+            <li><strong>Public</strong>: anyone, including people on other servers. Public posts can show up in hashtag and discover pages.</li>
+            <li><strong>Unlisted</strong>: anyone with the link and your followers, but not in public feeds.</li>
+            <li><strong>Followers only</strong>: only people who follow you.</li>
+        </ul>
+        <p>Read more about <a href="/site/kb/controlling-visibility">controlling visibility</a>.</p>
+    </details>
+    <details>
+        <summary>How do I mark a post as sensitive?</summary>
+        <p>Turn on <strong>Sensitive content</strong> before you share. People will see a warning and choose whether to show the post.</p>
+    </details>
+    <details>
+        <summary>How do I turn off comments?</summary>
+        <p>Turn off <strong>Allow comments</strong> before you share.</p>
+    </details>
+    <details>
+        <summary>Can I edit a post after sharing it?</summary>
+        <p>Yes. Open the <strong>More</strong> menu on your post and select <strong>Edit</strong>. You can change the caption, descriptions, place, sensitive setting and content warning. Edits are shown with an <strong>Edited</strong> label, and people can see earlier versions.</p>
+    </details>
+    <details>
+        <summary>How do I add a post to a collection?</summary>
+        <p>Choose a collection while composing, or open the <strong>More</strong> menu on any post and select <strong>Add to collection</strong>.</p>
+    </details>
+</div>
 @endsection

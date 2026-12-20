@@ -4,6 +4,7 @@ namespace App\Jobs\VideoPipeline;
 
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
 use App\Models\Media;
+use App\Services\Media\VideoCompat;
 use App\Services\MediaService;
 use App\Services\StatusService;
 use App\Util\Media\Blurhash;
@@ -81,7 +82,11 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
         if ($media->mime != 'video/mp4') {
             return;
         }
-        $url = $media->remote_media ? $media->media_path : Storage::disk(config('filesystems.cloud'))->url($media->media_path);
+
+        if ((bool) config_cache('pixelfed.optimize_video')) {
+            VideoCompat::apply($media);
+        }
+
         $base = $media->media_path;
 
         $path = explode('/', $base);
@@ -99,9 +104,9 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             $save = implode('/', $path);
 
             $video = FFMpeg::open($base);
-            $seconds = $video->getDurationInSeconds() < 1 ? 0 : 1;
-            $video->getFrameFromSeconds($seconds)
-                ->export()
+            $duration = $video->probe()->duration();
+            $seconds = ($duration === null || $duration < 1) ? 0 : 1;
+            $video->frame(at: $seconds)
                 ->toDisk('local')
                 ->save($save);
 
@@ -112,9 +117,7 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             // \Throwable, not \Exception: a memory_limit exhaustion surfaces as
             // \Error, and catching only \Exception here would let it strand the
             // video by skipping the storage dispatch below (pixelfed#2652).
-            if (config('app.dev_log')) {
-                Log::error('Video thumbnail generation failed: '.$e->getMessage());
-            }
+            Log::warning('Video thumbnail generation failed', ['media_id' => $media->id, 'error' => $e->getMessage()]);
         }
 
         try {
@@ -141,6 +144,9 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             Cache::forget('pf:services:sh:id:'.$media->status_id);
             StatusService::del($media->status_id);
         }
+
+        $media->processed_at = now();
+        $media->save();
 
         MediaStoragePipeline::dispatch($media);
     }

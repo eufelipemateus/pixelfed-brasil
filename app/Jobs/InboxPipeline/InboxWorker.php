@@ -7,7 +7,9 @@ use App\Jobs\InboxPipeline\Concerns\RetriesWhenActorUnavailable;
 use App\Services\ActorKeyService;
 use App\Services\BlockSyncService;
 use App\Services\DeliveryHostService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowersSyncService;
+use App\Services\InstanceService;
 use App\Services\InstanceActivityService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
@@ -31,6 +33,8 @@ class InboxWorker implements ShouldQueue
 
     protected ?string $verifiedActorDomain = null;
 
+    protected string $inboxPath = '/f/inbox';
+
     public $timeout = 300;
 
     // One attempt plus the retries in RetriesWhenActorUnavailable. Exceptions
@@ -44,10 +48,14 @@ class InboxWorker implements ShouldQueue
      *
      * @return void
      */
-    public function __construct($headers, $payload)
+    public function __construct($headers, $payload, ?string $inboxPath = null)
     {
         $this->headers = $headers;
         $this->payload = $payload;
+
+        if ($inboxPath) {
+            $this->inboxPath = $inboxPath;
+        }
     }
 
     /**
@@ -84,6 +92,8 @@ class InboxWorker implements ShouldQueue
             BlockSyncService::handleInboundHeaders($headers);
 
             DeliveryHostService::recordInbound($payload['actor'] ?? null);
+
+            InstanceService::seen($payload['actor'] ?? null);
 
             ActivityHandler::dispatch($headers, $profile, $payload)->onQueue('shared');
 
@@ -140,6 +150,7 @@ class InboxWorker implements ShouldQueue
         if (
             ! $keyDomain || ! $idDomain || ! $actorDomain
             || $keyDomain !== $idDomain || $keyDomain !== $actorDomain
+            || ! FederationPolicy::allows($keyDomain)
         ) {
             return false;
         }
@@ -168,8 +179,7 @@ class InboxWorker implements ShouldQueue
         if (! $key) {
             return false;
         }
-        $inboxPath = '/f/inbox';
-        $verified = HttpSignature::verifyRequest($key, $signature, $headers, 'post', $inboxPath, $body, [
+        $verified = HttpSignature::verifyRequest($key, $signature, $headers, 'post', $this->inboxPath, $body, [
             'max_age' => 86400,
             'skew' => 86400,
             'check_expires' => false,

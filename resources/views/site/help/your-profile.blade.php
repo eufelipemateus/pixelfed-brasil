@@ -1,200 +1,91 @@
-@extends('site.help.partial.template', ['breadcrumb'=>__("helpcenter.profieleTitle")  ])
+@extends('layouts.docs')
 
 @php
-    $data = [
-        '@context' => 'https://schema.org',
-        '@type' => 'FAQPage',
-        'mainEntity' => []
-    ];
-
-    // Lista de perguntas/respostas (use __() ou {!! !!} conforme precisar)
-    $questions = [
-        [ __("helpcenter.profileEditBioAsk"), __("helpcenter.profileEditBioAnswer") ],
-        [ __("helpcenter.profileEditUpdateUsernameAsk"), __("helpcenter.profileEditUpdateUsernameAnswer") ],
-        [ __('helpcenter.profilePrivacyAsk'), __('helpcenter.profilePrivacyAnswer') ],
-        [ __("helpcenter.profileSecurityHowSecureAsk"), __("helpcenter.profileSecurityHowSecureAnswer") ],
-        [ __("helpcenter.profileSecurityHowAddSecurityAsk"), __("helpcenter.profileSecurityHowAddSecurityAnswer") ],
-        [ __("helpcenter.profileSecurityHowReportUnauthorizedAsk"), __("helpcenter.profileSecurityHowReportUnauthorizedAnswer") ],
-        [ __("helpcenter.profileMigrarionHowMigrateAsk"), __("helpcenter.profileMigrarionHowMigrateAnswer") ],
-        [ __("helpcenter.profileMigrationHowLongAsk"), __("helpcenter.profileMigrationHowLongAnswer") ],
-        [ __("helpcenter.profileMigrationWhyPostNotAsk"), __("helpcenter.profileMigrationWhyPostNotAnswer") ],
-        [ __('helpcenter.profileDeleteTemporaryAsk'), __('helpcenter.profileDeleteTemporaryAnswer') ],
-    ];
-
-    foreach ($questions as $qa) {
-        $q = $qa[0];
-        $a = $qa[1];
-        // remove tags HTML das respostas para evitar "<" dentro do array fonte
-        $data['mainEntity'][] = [
-            '@type' => 'Question',
-            'name' => $q,
-            'acceptedAnswer' => [
-                '@type' => 'Answer',
-                'text' => is_string($a) ? strip_tags($a) : '',
-            ],
-        ];
-    }
-
-    // Se a exclusão de conta está ativada, adiciona a pergunta extra (texto sem HTML)
-    if (config('pixelfed.account_deletion')) {
-        $deleteText = 'When you delete your account, your profile, photos, videos, comments, likes and followers will be permanently removed.';
-        if (config('pixelfed.account_delete_after')) {
-            $deleteText .= ' Deletion will occur after ' . config('pixelfed.account_delete_after') . ' days unless you log in to cancel.';
-        }
-        $deleteText .= ' To permanently delete your account: 1) Go to the Delete Your Account page; 2) Navigate to Security Settings; 3) Confirm your account password; 4) Click Delete; 5) Follow the instructions.';
-
-        $data['mainEntity'][] = [
-            '@type' => 'Question',
-            'name' => 'How do I delete my account?',
-            'acceptedAnswer' => [
-                '@type' => 'Answer',
-                'text' => $deleteText,
-            ],
-        ];
-    }
+    $deleteAfter = config('pixelfed.account_delete_after');
 @endphp
 
-@section('section')
-    <script type="application/ld+json">
-    {!! json_encode($data) !!}
-    </script>
+@section('title', __('helpcenter.profile'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Edit your profile, keep your account private and secure, move to another server or leave.')
+@section('description', 'How to edit your profile, make your account private, secure it, migrate it or delete it.')
 
-  <div class="title">
-    <h3 class="font-weight-bold">{{ __("helpcenter.profieleTitle")  }}</h3>
-  </div>
-  <hr>
-  <p class="h5 text-muted ">{{ __("helpcenter.profileEdit")  }}</p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse1" role="button" aria-expanded="false" aria-controls="collapse1">
-      <i class="fas fa-chevron-down mr-2"></i>
-     {{ __("helpcenter.profileEditBioAsk")  }}
-    </a>
-    <div class="collapse" id="collapse1">
-        {!! __("helpcenter.profileEditBioAnswer")  !!}
-    </div>
-  </p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse2" role="button" aria-expanded="false" aria-controls="collapse2">
-      <i class="fas fa-chevron-down mr-2"></i>
-     {{ __("helpcenter.profileEditUpdateUsernameAsk")  }}
-    </a>
-    <div class="collapse" id="collapse2">
-        {!! __("helpcenter.profileEditUpdateUsernameAnswer")  !!}
-    </div>
-  </p>
-  <hr>
-  <p class="h5 text-muted ">{{ __('helpcenter.profilePrivacyTitle')}}</p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse3" role="button" aria-expanded="false" aria-controls="collapse3">
-      <i class="fas fa-chevron-down mr-2"></i>
-        {{ __('helpcenter.profilePrivacyAsk')}}
-    </a>
-    <div class="collapse" id="collapse3">
-      {!! __('helpcenter.profilePrivacyAnswer') !!}
-    </div>
-  </p>
+@section('content')
+<div class="prose-doc">
+    <h2>Edit your profile</h2>
+    <details>
+        <summary>How do I change my name, bio, photo or password?</summary>
+        <p>Open <a href="/settings">Settings</a> and select your profile at the top, or go straight to <a href="/settings/profile/edit">Edit profile</a>. Your photo, name, website, bio and pronouns are there. Select <strong>Save</strong> when you are done. To change your password, go to <a href="/settings/password">Password</a> under <strong>Account</strong>.</p>
+    </details>
+    <details>
+        <summary>Why can't I change my username?</summary>
+        <p>Other servers in the fediverse identify you by your username, so changing it would break your follows and posts there. To use a different username, create a new account and <a href="/site/kb/account-migration">move your followers</a>.</p>
+    </details>
 
-  <hr>
-  <p class="h5 text-muted " id="security">{{ __("helpcenter.profileSecurityTitle")}}</p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#sec-collapse8" role="button" aria-expanded="false" aria-controls="sec-collapse8">
-      <i class="fas fa-chevron-down mr-2"></i>
-      {{ __("helpcenter.profileSecurityHowSecureAsk")}}
-    </a>
-    <div class="collapse" id="sec-collapse8">
-       {!! __("helpcenter.profileSecurityHowSecureAnswer") !!}
-    </div>
-  </p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#sec-collapse9" role="button" aria-expanded="false" aria-controls="sec-collapse9">
-      <i class="fas fa-chevron-down mr-2"></i>
-     {{ __("helpcenter.profileSecurityHowAddSecurityAsk")}}
-    </a>
-    <div class="collapse" id="sec-collapse9">
-      {!! __("helpcenter.profileSecurityHowAddSecurityAnswer") !!}
-    </div>
-  </p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#sec-collapse10" role="button" aria-expanded="false" aria-controls="sec-collapse10">
-      <i class="fas fa-chevron-down mr-2"></i>
-      {{ __("helpcenter.profileSecurityHowReportUnauthorizedAsk")}}
-    </a>
-    <div class="collapse" id="sec-collapse10">
-      <div>
-       {{ __('helpcenter.profileSecurityHowReportUnauthorizedAnswer') }}
-      </div>
-    </div>
-  </p>
-  <hr>
-  <p class="h5 text-muted " id="migration">{{ __("helpcenter.profileMigrarionTitle") }}</p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#migrate-collapse1" role="button" aria-expanded="false" aria-controls="migrate-collapse1">
-      <i class="fas fa-chevron-down mr-2"></i>
-     {{ __("helpcenter.profileMigrarionHowMigrateAsk") }}
-    </a>
-    <div class="collapse" id="migrate-collapse1">
-      {!! __("helpcenter.profileMigrarionHowMigrateAnswer") !!}
-    </div>
-  </p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#migrate-collapse2" role="button" aria-expanded="false" aria-controls="migrate-collapse2">
-      <i class="fas fa-chevron-down mr-2"></i>
-      {{ __("helpcenter.profileMigrationHowLongAsk") }}
-    </a>
-    <div class="collapse" id="migrate-collapse2">
-      <div>
-        {!! __("helpcenter.profileMigrationHowLongAnswer") !!}
-      </div>
-    </div>
-  </p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#migrate-collapse3" role="button" aria-expanded="false" aria-controls="migrate-collapse3">
-      <i class="fas fa-chevron-down mr-2"></i>
-     {{__("helpcenter.profileMigrationWhyPostNotAsk")  }}
-    </a>
-    <div class="collapse" id="migrate-collapse3">
-            {!! __("helpcenter.profileMigrationWhyPostNotAnswer") !!}
-    </div>
-  </p>
-  <hr>
-  <p class="h5 text-muted " id="delete-your-account">{{ __('helpcenter.profileDeleteTitle')  }}</p>
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#del-collapse1" role="button" aria-expanded="false" aria-controls="del-collapse1">
-      <i class="fas fa-chevron-down mr-2"></i>
-     {{ __('helpcenter.profileDeleteTemporaryAsk')  }}
-    </a>
-    <div class="collapse" id="del-collapse1">
-        {!! __('helpcenter.profileDeleteTemporaryAnswer') !!}
-    </div>
-  </p>
-  @if(config('pixelfed.account_deletion'))
-  <p>
-    <a class="text-dark font-weight-bold" data-toggle="collapse" href="#del-collapse2" role="button" aria-expanded="false" aria-controls="del-collapse2">
-      <i class="fas fa-chevron-down mr-2"></i>
-      How do I delete my account?
-    </a>
-    <div class="collapse" id="del-collapse2">
-      <div>
-        @if(config('pixelfed.account_delete_after') == false)
-        <div class="bg-light p-3 mb-4">
-          <p class="mb-0">When you delete your account, your profile, photos, videos, comments, likes and followers will be <b>permanently removed</b>. If you'd just like to take a break, you can <a href="{{route('settings.remove.temporary')}}">temporarily disable</a> your account instead.</p>
-        </div>
-        @else
-        <div class="bg-light p-3 mb-4">
-          <p class="mb-0">When you delete your account, your profile, photos, videos, comments, likes and followers will be <b>permanently removed</b> after {{config('pixelfed.account_delete_after')}} days. You can log in during that period to prevent your account from permanent deletion. If you'd just like to take a break, you can <a href="{{route('settings.remove.temporary')}}">temporarily disable</a> your account instead.</p>
-        </div>
-        @endif
-        <p>After you delete your account, you can't sign up again with the same username on this instance or add that username to another account on this instance, and we can't reactivate deleted accounts.</p>
-        <p>To permanently delete your account:</p>
-        <ol class="">
-          <li>Go to <a href="{{route('settings.remove.permanent')}}">the <span class="font-weight-bold">Delete Your Account</span> page</a>.  If you're not logged into pixelfed on the web, you'll be asked to log in first. You can't delete your account from within a mobile app.</li>
-          <li>Navigate to the <a href="{{route('settings.security')}}">Security Settings</a></li>
-          <li>Confirm your account password.</li>
-          <li>Scroll down to the Danger Zone section and click on the <span class="btn btn-sm btn-outline-danger py-1 font-weight-bold">Delete</span> button.</li>
-          <li>Follow the instructions on the next page.</li>
+    <h2>Privacy</h2>
+    <details>
+        <summary>How do I make my account private?</summary>
+        <ol>
+            <li>Go to <a href="/settings/privacy">Privacy settings</a>.</li>
+            <li>Turn on <strong>Private account</strong>.</li>
+            <li>Choose what happens to your current followers.</li>
         </ol>
-      </div>
-    </div>
-  </p>
-  @endif
+        <p>Once your account is private, people need your approval to follow you, and only followers see your posts.</p>
+    </details>
+    <details>
+        <summary>Can I keep my profile out of search engines?</summary>
+        <p>Yes. In <a href="/settings/privacy">Privacy settings</a>, turn off <strong>Search engine indexing</strong>.</p>
+    </details>
+
+    <h2>Security</h2>
+    <details>
+        <summary>How do I keep my account secure?</summary>
+        <ul>
+            <li>Use a strong password you don't use anywhere else, and never share it.</li>
+            <li>Log out on shared computers.</li>
+            <li>Turn on <a href="/settings/security/two-factor">two-factor authentication</a>.</li>
+            <li>Check <a href="/settings/security/sessions">where you are signed in</a> and your <a href="/settings/security/activity">account activity</a>.</li>
+        </ul>
+    </details>
+    <details>
+        <summary>Someone else is using my account. What do I do?</summary>
+        <p>Change your <a href="/settings/password">password</a> right away and review <a href="/settings/security/sessions">where you are signed in</a>. Then <a href="/site/contact">contact the admins</a>.</p>
+    </details>
+
+    <h2>Move to another server</h2>
+    <details>
+        <summary>How do I migrate my account?</summary>
+        <p>Your old account must be on Pixelfed, Mastodon or another server that supports <a href="https://docs.joinmastodon.org/spec/activitypub/#Move" rel="noopener">account moves</a>. Start by adding your old account as an alias in <a href="/settings/aliases">Account aliases</a>, then follow the steps in <a href="/settings/migration">Migration</a>. Read more about <a href="/site/kb/account-migration">account migration</a>.</p>
+    </details>
+    <details>
+        <summary>How long does a migration take?</summary>
+        <p>Usually a few hours. If it takes longer than a day, <a href="/site/contact">contact the admins</a>.</p>
+    </details>
+
+    <h2>Take a break or leave</h2>
+    <details>
+        <summary>How do I deactivate my account?</summary>
+        <p>Deactivating hides your profile, posts, comments and likes until you log back in.</p>
+        <ol>
+            <li>Go to <a href="/settings/security">Security settings</a>.</li>
+            <li>Under <strong>Danger zone</strong>, select <strong>Deactivate account</strong>.</li>
+            <li>Confirm with your password.</li>
+        </ol>
+    </details>
+    @if (config('pixelfed.account_deletion'))
+        <details>
+            <summary>How do I delete my account?</summary>
+            @if ($deleteAfter)
+                <p>Deleting your account <strong>permanently removes</strong> your profile, posts, comments, likes and followers after {{ (int) $deleteAfter }} days. Log in during that time to cancel.</p>
+            @else
+                <p>Deleting your account <strong>permanently removes</strong> your profile, posts, comments, likes and followers.</p>
+            @endif
+            <p>Your username can't be used again on this server, and deleted accounts can't be restored. If you only want a break, deactivate your account instead.</p>
+            <ol>
+                <li>Go to <a href="/settings/security">Security settings</a>.</li>
+                <li>Under <strong>Danger zone</strong>, select <strong>Delete account</strong>.</li>
+                <li>Confirm with your password.</li>
+            </ol>
+        </details>
+    @endif
+</div>
 @endsection

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\FollowPipeline\FollowServiceWarmCache;
 use App\Models\Follower;
 use App\Models\Profile;
+use App\Services\Federation\FederationPolicy;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -132,8 +133,15 @@ class FollowerService
         return Redis::zCard(self::FOLLOWING_KEY.$id);
     }
 
-    public static function follows(string $actor, string $target, $quickCheck = false)
+    public static function follows(int|string|null $actor, int|string|null $target, $quickCheck = false)
     {
+        if ($actor === null || $target === null) {
+            return false;
+        }
+
+        $actor = (string) $actor;
+        $target = (string) $target;
+
         if ($actor === $target) {
             return false;
         }
@@ -193,13 +201,12 @@ class FollowerService
     protected function getAudienceInboxes($pid, $scope = null)
     {
         $key = 'pf:services:follower:audience:'.$pid;
-        $profile = Profile::whereNull(['status', 'domain'])->find($pid);
-        if (! $profile) {
-            return [];
-        }
+        $domains = Cache::remember($key, 432000, function () use ($pid) {
+            $profile = Profile::whereNull(['status', 'domain'])->find($pid);
+            if (! $profile) {
+                return [];
+            }
 
-        $bannedDomains = InstanceService::getBannedDomains();
-        $domains = Cache::remember($key, 432000, function () use ($pid, $bannedDomains) {
             return DB::table('followers')
                 ->join('profiles', 'followers.profile_id', '=', 'profiles.id')
                 ->where('followers.following_id', $pid)
@@ -207,27 +214,23 @@ class FollowerService
                 ->whereNull('profiles.deleted_at')
                 ->select('profiles.sharedInbox', 'profiles.inbox_url')
                 ->get()
-                ->map(fn ($r) => $r->sharedInbox ?? $r->inbox_url)
-                ->filter(function ($r) use ($bannedDomains) {
-                    $domain = parse_url($r, PHP_URL_HOST);
-
-                    return $r && ! in_array($domain, $bannedDomains);
+                ->map(function ($r) {
+                    return $r->sharedInbox ?? $r->inbox_url;
                 })
+                ->filter()
                 ->unique()
                 ->values();
         });
 
         if (! $domains || ! $domains->count()) {
-            $domains = collect();
+            return [];
         }
 
-        $audience = $domains->filter(function ($domain) use ($bannedDomains) {
-            $parsed = parse_url($domain, PHP_URL_HOST);
+        $allowed = FederationPolicy::urlGate();
 
-            return ! in_array($parsed, $bannedDomains);
-        })->values()->toArray();
-
-        return $audience;
+        return $domains->filter(fn ($inbox) => $allowed($inbox))
+            ->values()
+            ->toArray();
     }
 
     public static function mutualCount($pid, $mid)

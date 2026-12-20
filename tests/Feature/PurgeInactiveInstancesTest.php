@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Api\V1Dot2\Admin\ServersController;
 use App\Jobs\DeletePipeline\DeleteRemoteProfilePipeline;
 use App\Jobs\InstancePipeline\FinalizePurgeInactiveInstanceJob;
 use App\Jobs\InstancePipeline\FinalizePurgeInactiveProfileJob;
@@ -16,6 +16,7 @@ use App\Models\InstanceModerationRule;
 use App\Models\Media;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Models\User;
 use App\Services\InstanceActivityService;
 use App\Services\InstancePurgeService;
 use App\Services\InstanceService;
@@ -676,10 +677,14 @@ class PurgeInactiveInstancesTest extends TestCase
         ]);
         InstanceService::refresh();
 
-        $response = (new AdminController)->downloadBackup(Request::create('/'));
-        ob_start();
-        $response->sendContent();
-        $json = json_decode((string) ob_get_clean(), true);
+        $controller = new class extends ServersController
+        {
+            protected function staff(Request $request, ?string $area = null, bool $write = false): User
+            {
+                return new User;
+            }
+        };
+        $json = $controller->export(Request::create('/'))->getData(true);
 
         $this->assertContains('rule-only.example', $json['banned']);
     }

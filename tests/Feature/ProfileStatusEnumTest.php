@@ -5,7 +5,8 @@ namespace Tests\Feature;
 use App\Enums\StatusEnums;
 use App\Models\Profile;
 use App\Services\ActivityPubDeliveryService;
-use App\Util\ActivityPub\Outbox;
+use App\Services\Federation\OutboxService;
+use App\Services\InstanceService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Cache;
@@ -64,7 +65,7 @@ class ProfileStatusEnumTest extends TestCase
         }
     }
 
-    public function test_null_database_status_is_exposed_as_active_and_all_states_round_trip(): void
+    public function test_status_constants_match_nullable_database_values(): void
     {
         $profile = $this->createProfile([
             'status' => null,
@@ -72,19 +73,18 @@ class ProfileStatusEnumTest extends TestCase
         ]);
 
         $this->assertSame(StatusEnums::ACTIVE, $profile->fresh()->status);
-        $this->assertSame('banned', StatusEnums::BANNED->value());
-        $this->assertSame(StatusEnums::BANNED, StatusEnums::fromValue('banned'));
+        $this->assertSame('banned', StatusEnums::BANNED);
 
         foreach ([StatusEnums::DISABLED, StatusEnums::SUSPENDED, StatusEnums::DELETE_QUEUE, StatusEnums::DELETED, StatusEnums::BANNED, StatusEnums::ACTIVE] as $status) {
             $profile->status = $status;
             $profile->save();
 
             $this->assertSame($status, $profile->fresh()->status);
-            $this->assertSame($status->value(), $profile->fresh()->getRawOriginal('status'));
+            $this->assertSame($status, $profile->fresh()->getRawOriginal('status'));
         }
     }
 
-    public function test_upstream_guards_accept_the_local_active_enum_cast(): void
+    public function test_upstream_guards_accept_the_local_status_constants(): void
     {
         $profile = $this->createProfile(['status' => null]);
 
@@ -101,6 +101,7 @@ class ProfileStatusEnumTest extends TestCase
             'private_key' => 'test-private-key',
         ]);
         Cache::put('helpers:url:public-ips:'.hash('xxh128', 'remote.example'), ['203.0.113.40'], 3600);
+        Cache::put(InstanceService::CACHE_KEY_BANNED_DOMAINS, [], 3600);
 
         $this->assertNull(ActivityPubDeliveryService::queue()
             ->from($profile)
@@ -119,7 +120,7 @@ class ProfileStatusEnumTest extends TestCase
 
             try {
                 ActivityPubDeliveryService::queue()->from($profile)->to('https://example.com/inbox')->payload(['type' => 'Follow'])->send();
-                $this->fail("{$status->name} profile was allowed to deliver");
+                $this->fail("{$status} profile was allowed to deliver");
             } catch (InvalidArgumentException $exception) {
                 $this->assertSame('Inactive profiles cannot sign outgoing ActivityPub deliveries.', $exception->getMessage());
             }
@@ -135,7 +136,7 @@ class ProfileStatusEnumTest extends TestCase
         ]);
         $profile = $this->createProfile(['status' => null]);
 
-        $outbox = Outbox::get($profile);
+        $outbox = OutboxService::collection($profile, 0);
 
         $this->assertSame('OrderedCollection', $outbox['type']);
     }

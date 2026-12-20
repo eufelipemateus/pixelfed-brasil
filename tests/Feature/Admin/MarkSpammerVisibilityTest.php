@@ -1,11 +1,10 @@
 <?php
 
-use App\Http\Controllers\AdminController;
+use Laravel\Passport\Passport;
 use App\Models\AccountInterstitial;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\Request;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -37,12 +36,10 @@ function markSpammerAppeal(User $spammer, Status $trigger): AccountInterstitial
 
 function callMarkSpammer(User $admin, int $appealId): void
 {
-    $request = Request::create('/i/admin/reports/autospam/'.$appealId, 'POST', [
-        'action' => 'mark-spammer',
-    ]);
-    $request->setUserResolver(fn () => $admin);
-
-    (new AdminController)->updateSpam($request, $appealId);
+    Passport::actingAs($admin, ['admin:read', 'admin:write']);
+    test()->postJson('/api/v1.2/admin/autospam/'.$appealId.'/action', [
+        'action' => 'spam_account',
+    ])->assertOk();
 }
 
 it('does not promote private or direct posts to public when marking a spammer', function () {

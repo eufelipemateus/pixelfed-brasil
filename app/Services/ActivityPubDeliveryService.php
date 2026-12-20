@@ -4,9 +4,12 @@ namespace App\Services;
 
 use App\Enums\StatusEnums;
 use App\Exceptions\InvalidDeliveryDestinationException;
+use App\Models\Group;
 use App\Models\Profile;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\DeliverySigner;
 use App\Util\ActivityPub\Signatures\SignatureFormat;
 use App\Util\ActivityPub\Signatures\SignatureNegotiator;
 use Illuminate\Http\Client\ConnectionException;
@@ -32,7 +35,7 @@ class ActivityPubDeliveryService
         Helpers::URL_PRIVATE_IP,
     ];
 
-    public ?Profile $sender = null;
+    public Profile|Group|null $sender = null;
 
     public ?string $to = null;
 
@@ -43,7 +46,7 @@ class ActivityPubDeliveryService
         return new static;
     }
 
-    public function from(Profile $profile): static
+    public function from(Profile|Group $profile): static
     {
         $this->sender = $profile;
 
@@ -105,7 +108,7 @@ class ActivityPubDeliveryService
 
         $domain = DeliveryHostService::domain($this->to);
 
-        $destination = self::validateDestination($this->to);
+        $destination = self::validateDestination($this->to, self::isDelete($this->payload));
 
         $url = $destination['url'];
 
@@ -176,9 +179,16 @@ class ActivityPubDeliveryService
                 ) ?? $response;
             }
 
+            if ($response->successful()) {
+                DeliveryMetricsService::record(1);
+            } else {
+                DeliveryMetricsService::record(0, [DeliveryMetricsService::statusReason($response->status()) => 1]);
+            }
+
             if ($domain) {
                 if ($response->serverError()) {
                     DeliveryHostService::recordFailure($domain);
+                    DeliveryHostService::noteErrors([$domain => DeliveryMetricsService::describe($response->status())]);
                 } elseif ($response->successful()) {
                     /*
                      * Only a real 2xx counts as delivered. A 3xx or 4xx
@@ -211,8 +221,13 @@ class ActivityPubDeliveryService
 
             return $response;
         } catch (Throwable $e) {
+            if ($e instanceof ConnectionException) {
+                DeliveryMetricsService::record(0, [DeliveryMetricsService::classify($e) => 1]);
+            }
+
             if ($domain && $e instanceof ConnectionException) {
                 DeliveryHostService::recordFailure($domain);
+                DeliveryHostService::noteErrors([$domain => DeliveryMetricsService::describe($e)]);
             }
 
             Log::warning('ActivityPub delivery failed', [
@@ -260,7 +275,7 @@ class ActivityPubDeliveryService
      * @throws JsonException
      */
     public static function pool(
-        Profile $profile,
+        Profile|Group $profile,
         array $audience,
         array $activity,
         ?\Closure $onError = null,
@@ -307,7 +322,7 @@ class ActivityPubDeliveryService
          */
         $syncDigests = null;
 
-        if ($synchronizeFollowers && FollowersSyncService::enabled()) {
+        if ($synchronizeFollowers && $profile instanceof Profile && FollowersSyncService::enabled()) {
             try {
                 $syncDigests = FollowersSyncService::outboundDigests($profile);
             } catch (Throwable $e) {
@@ -320,6 +335,8 @@ class ActivityPubDeliveryService
         }
 
         $blockSyncDigests = null;
+
+        $signer = new DeliverySigner($profile);
 
         if (BlockSyncService::disclosing()) {
             try {
@@ -350,7 +367,13 @@ class ActivityPubDeliveryService
 
         $hostSuccesses = [];
 
+        $hostErrors = [];
+
+        $reasons = [];
+
         $gate = [];
+
+        $deleting = self::isDelete($activity);
 
         foreach ($audience as $index => $destination) {
             $domain = null;
@@ -375,7 +398,7 @@ class ActivityPubDeliveryService
                     }
                 }
 
-                $destinationResult = self::validateDestination($destination);
+                $destinationResult = self::validateDestination($destination, $deleting);
 
                 $url = $destinationResult['url'];
 
@@ -417,14 +440,15 @@ class ActivityPubDeliveryService
                     }
                 }
 
-                $format = SignatureNegotiator::preferred($url);
+                $format = $signer->format($url);
 
                 $headers = self::signedHeaders(
                     $profile,
                     $url,
                     $payload,
                     $extraHeaders,
-                    $format
+                    $format,
+                    $signer
                 );
 
                 $deliveries[] = [
@@ -520,7 +544,8 @@ class ActivityPubDeliveryService
                 $responses,
                 $deliveriesByIndex,
                 $timeout,
-                $connectTimeout
+                $connectTimeout,
+                $signer
             );
 
             foreach ($responses as $index => $response) {
@@ -532,9 +557,12 @@ class ActivityPubDeliveryService
 
                 if ($response instanceof Throwable) {
                     $result['failed']++;
+                    $reason = DeliveryMetricsService::classify($response);
+                    $reasons[$reason] = ($reasons[$reason] ?? 0) + 1;
 
                     if ($domain) {
                         $hostFailures[$domain] = true;
+                        $hostErrors[$domain] = DeliveryMetricsService::describe($response);
                     }
 
                     Log::info('ActivityPub pooled delivery connection failure', [
@@ -554,6 +582,7 @@ class ActivityPubDeliveryService
 
                 if (! $response instanceof Response) {
                     $result['failed']++;
+                    $reasons['other'] = ($reasons['other'] ?? 0) + 1;
 
                     $exception = new RuntimeException(
                         'Unexpected ActivityPub HTTP pool response type.'
@@ -575,6 +604,8 @@ class ActivityPubDeliveryService
 
                 if (! $response->successful()) {
                     $result['rejected']++;
+                    $reason = DeliveryMetricsService::statusReason($response->status());
+                    $reasons[$reason] = ($reasons[$reason] ?? 0) + 1;
 
                     if ($domain) {
                         /*
@@ -586,6 +617,7 @@ class ActivityPubDeliveryService
                          */
                         if ($response->serverError()) {
                             $hostFailures[$domain] = true;
+                            $hostErrors[$domain] = DeliveryMetricsService::describe($response->status());
                         } elseif (! $response->redirect()) {
                             $hostSuccesses[$domain] = true;
                         }
@@ -641,6 +673,10 @@ class ActivityPubDeliveryService
 
         DeliveryHostService::recordSuccesses(array_keys($hostSuccesses));
 
+        DeliveryHostService::noteErrors(array_intersect_key($hostErrors, $hostFailures));
+
+        DeliveryMetricsService::record($result['delivered'], $reasons);
+
         return $result;
     }
 
@@ -656,8 +692,18 @@ class ActivityPubDeliveryService
      * Validate that the profile is a local, active profile that may be used
      * to sign outgoing ActivityPub requests.
      */
-    private static function validateSender(Profile $profile): void
+    private static function validateSender(Profile|Group $profile): void
     {
+        if ($profile instanceof Group) {
+            if (! $profile->local || $profile->status !== null || empty($profile->private_key)) {
+                throw new InvalidArgumentException(
+                    'Only active local groups with a key can sign outgoing ActivityPub deliveries.'
+                );
+            }
+
+            return;
+        }
+
         if ($profile->domain !== null) {
             throw new InvalidArgumentException(
                 'Remote profiles cannot sign outgoing ActivityPub deliveries.'
@@ -690,7 +736,7 @@ class ActivityPubDeliveryService
      *
      * @return array{url: ?string, reason: string}
      */
-    private static function validateDestination(string $url): array
+    private static function validateDestination(string $url, bool $deleting = false): array
     {
         $url = trim($url);
 
@@ -711,7 +757,20 @@ class ActivityPubDeliveryService
             return ['url' => null, 'reason' => $result['reason']];
         }
 
+        if (! $deleting && ! FederationPolicy::allowsUrl($result['url'])) {
+            return ['url' => null, 'reason' => Helpers::URL_BANNED];
+        }
+
         return $result;
+    }
+
+    private static function isDelete(mixed $payload): bool
+    {
+        if (is_string($payload)) {
+            $payload = json_decode($payload, true);
+        }
+
+        return is_array($payload) && ($payload['type'] ?? null) === 'Delete';
     }
 
     /**
@@ -754,13 +813,14 @@ class ActivityPubDeliveryService
      * @return array<string, string>
      */
     private static function signedHeaders(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         string $payload,
         array $extraHeaders = [],
-        ?SignatureFormat $format = null
+        ?SignatureFormat $format = null,
+        ?DeliverySigner $signer = null
     ): array {
-        $format ??= SignatureNegotiator::preferred($url);
+        $format ??= $signer?->format($url) ?? SignatureNegotiator::preferred($url);
 
         $headers = HttpSignature::sign(
             $profile,
@@ -770,7 +830,8 @@ class ActivityPubDeliveryService
                 'Content-Type' => self::CONTENT_TYPE,
                 'User-Agent' => self::userAgent(),
             ] + $extraHeaders,
-            $format
+            $format,
+            $signer?->key($format)
         );
 
         if (empty($headers)) {
@@ -797,7 +858,7 @@ class ActivityPubDeliveryService
     }
 
     private static function retryWithFormat(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         string $payload,
         array $extraHeaders,
@@ -858,12 +919,13 @@ class ActivityPubDeliveryService
     }
 
     private static function retryRejectedSignatures(
-        Profile $profile,
+        Profile|Group $profile,
         string $payload,
         array $responses,
         array $deliveriesByIndex,
         int $timeout,
-        int $connectTimeout
+        int $connectTimeout,
+        ?DeliverySigner $signer = null
     ): array {
         $retries = [];
 
@@ -886,7 +948,8 @@ class ActivityPubDeliveryService
                     $delivery['url'],
                     $payload,
                     $delivery['extra'],
-                    $fallback
+                    $fallback,
+                    $signer
                 );
             } catch (Throwable) {
                 continue;
@@ -1039,7 +1102,7 @@ class ActivityPubDeliveryService
 
     private static function logFailedResponse(
         ?string $url,
-        Profile $profile,
+        Profile|Group $profile,
         Response $response,
         ?int $index = null
     ): void {

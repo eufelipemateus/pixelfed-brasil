@@ -1,135 +1,45 @@
-@extends('site.help.partial.template', ['breadcrumb'=>__('helpcenter.gettingStarted')])
+@extends('layouts.docs')
 
+@section('title', __('helpcenter.gettingStarted'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Welcome to '.(config_cache('app.name') ?: 'Pixelfed').'. Here is how to set up your account and find your way around.')
+@section('description', 'How to create an account, update your profile and get started.')
 
-@section('section')
-<script type="application/ld+json">
-{!! json_encode([
-    "@@context" => "https://schema.org",
-    "@@type" => "FAQPage",
-    "mainEntity" => [
-        [
-            "@@type" => "Question",
-            "name" => __('helpcenter.howCreateAccountAask'),
-            "acceptedAnswer" => [
-                "@type" => "Answer",
-                "text" => __('helpcenter.howCreateAccountAnswer')
-            ]
-        ],
-        [
-            "@@type" => "Question",
-            "name" => __('helpcenter.howUpdateProfileAsk'),
-            "acceptedAnswer" => [
-                "@type" => "Answer",
-                "text" => __('helpcenter.howUpdateProfileAnswer')
-            ]
-        ],
-        [
-            "@@type" => "Question",
-            "name" => __('helpcenter.howInactiveUserAsk'),
-            "acceptedAnswer" => [
-                "@type" => "Answer",
-                "text" => __('helpcenter.howInactiveUserAnswer')
-            ]
-        ],
-        [
-            "@@type" => "Question",
-            "name" => __('helpcenter.whyChantUserAsk'),
-            "acceptedAnswer" => [
-                "@type" => "Answer",
-                "text" => __('helpcenter.whyChantUserAnswer')
-            ]
-        ],
-        [
-            "@@type" => "Question",
-            "name" => __('helpcenter.whyReceiveEmaillAsk'),
-            "acceptedAnswer" => [
-                "@type" => "Answer",
-                "text" => __('helpcenter.whyReceiveEmaillAnswer')
-            ]
-        ],
-        [
-            "@@type" => "Question",
-            "name" => __('helpcenter.whyExistsEmailAsk'),
-            "acceptedAnswer" => [
-                "@type" => "Answer",
-                "text" => __('helpcenter.whyExistsEmailAnswer')
-            ]
-        ]
-    ]
-]) !!}
-</script>
-</script>
-<div class="title">
-	<h3 class="font-weight-bold">{{__('helpcenter.gettingStarted')}}</h3>
+@section('content')
+<div class="prose-doc">
+    <details>
+        <summary>How do I create an account?</summary>
+        <ol>
+            <li>Go to <a href="{{ config('app.url') }}">{{ config('pixelfed.domain.app') }}</a>.</li>
+            <li>Select <strong>Create account</strong>.</li>
+            <li>Enter your email address, username and password.</li>
+            @if ((bool) config_cache('pixelfed.enforce_email_verification'))
+                <li>Open the confirmation email we send you. It can take a few minutes to arrive.</li>
+            @endif
+        </ol>
+        @unless ((bool) config_cache('pixelfed.open_registration'))
+            <p>This server is not open for new accounts right now.</p>
+        @endunless
+    </details>
+    <details>
+        <summary>How do I update my name, bio or email?</summary>
+        <p>Open <a href="/settings/profile/edit">Edit profile</a> in Settings to add your name, bio, website and pronouns. Your email address is under <a href="/settings/email">Email</a> in <strong>Account</strong>.</p>
+    </details>
+    <details>
+        <summary>The username I want is taken. What can I do?</summary>
+        <p>Add underscores, dashes or numbers to make it unique. Usernames can't be reused, even if the account looks inactive.</p>
+    </details>
+    <details>
+        <summary>Why can't I change my username?</summary>
+        <p>Pixelfed is part of the <a href="/site/fediverse">fediverse</a>, and other servers identify you by your username. Changing it would break your follows and posts on those servers. To use a different username, create a new account and <a href="/site/kb/account-migration">move your followers</a> to it.</p>
+    </details>
+    <details>
+        <summary>I got an email about an account I never created.</summary>
+        <p>Someone may have typed your email address by mistake. <a href="/site/contact">Contact the admins</a> and ask them to remove your email from the account.</p>
+    </details>
+    <details>
+        <summary>An account with my email already exists.</summary>
+        <p>You may have signed up before. Try <a href="/password/reset">resetting your password</a>. If that doesn't work, <a href="/site/contact">contact the admins</a>.</p>
+    </details>
 </div>
-<hr>
-<p class="lead ">{{ __('helpcenter.welcomePiexelfed') }}</p>
-<hr>
-<p  itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-	<a  itemprop="name"  class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse1" role="button" aria-expanded="false" aria-controls="collapse1">
-		<i class="fas fa-chevron-down mr-2"></i>
-		{{ __('helpcenter.howCreateAccountAask')}}
-	</a>
-	<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer" class="collapse" id="collapse1">
-		<div itemprop="text">
-			{!! __('helpcenter.howCreateAccountAnswer') !!}
-		</div>
-	</div>
-</p>
-<p itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-	<a  itemprop="name"  class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse2" role="button" aria-expanded="false" aria-controls="collapse2">
-		<i class="fas fa-chevron-down mr-2"></i>
-		{{ __('helpcenter.howUpdateProfileAsk')}}
-	</a>
-	<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer" class="collapse" id="collapse2">
-		<div itemprop="text">
-			{!! __('helpcenter.howUpdateProfileAnswer') !!}
-		</div>
-	</div>
-</p>
-<p itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-	<a  itemprop="name" class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse3" role="button" aria-expanded="false" aria-controls="collapse3">
-		<i class="fas fa-chevron-down mr-2"></i>
-		{{ __('helpcenter.howInactiveUserAsk')}}
-	</a>
-	<div  itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer" class="collapse" id="collapse3">
-		<div itemprop="text" class="mt-2">
-			{{ __('helpcenter.howInactiveUserAnswer')}}
-		</div>
-	</div>
-</p>
-<p itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-	<a  itemprop="name" class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse4" role="button" aria-expanded="false" aria-controls="collapse4">
-		<i class="fas fa-chevron-down mr-2"></i>
-		{{ __('helpcenter.whyChantUserAsk') }}
-	</a>
-	<div  itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer" class="collapse" id="collapse4">
-		<div itemprop="text" class="mt-2">
-			{!! __('helpcenter.whyChantUserAnswer') !!}
-		</div>
-	</div>
-</p>
-<p itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-	<a  itemprop="name" class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse5" role="button" aria-expanded="false" aria-controls="collapse5">
-		<i class="fas fa-chevron-down mr-2"></i>
-		{{ __('helpcenter.whyReceiveEmaillAsk')}}
-	</a>
-	<div  itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer" class="collapse" id="collapse5">
-		<div itemprop="text" class="mt-2">
-			{{ __('helpcenter.whyReceiveEmaillAnswer')}}
-		</div>
-	</div>
-</p>
-<p itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
-	<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse6" role="button" aria-expanded="false" aria-controls="collapse6">
-		<i class="fas fa-chevron-down mr-2"></i>
-		{{ __('helpcenter.whyExistsEmailAsk')}}
-	</a>
-	<div  itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer" class="collapse" id="collapse6">
-		<div itemprop="text" class="mt-2">
-		{{ __('helpcenter.whyExistsEmailAnswer')}}
-		</div>
-	</div>
-</p>
-
 @endsection

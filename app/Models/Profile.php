@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Casts\StatusEnumCast;
 use App\Enums\StatusEnums;
 use App\HasSnowflakePrimary;
 use App\Services\FollowerService;
@@ -26,12 +25,12 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $user_id
  * @property string|null $domain
  * @property string|null $username
- * @property StatusEnums|null $status
+ * @property string|null $status
  * @property string|null $name
  * @property string|null $bio
- * @property int $unlisted
- * @property int $cw
- * @property int $no_autolink
+ * @property bool $unlisted
+ * @property bool $cw
+ * @property bool $no_autolink
  * @property string|null $location
  * @property string|null $website
  * @property string|null $fields
@@ -68,6 +67,8 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $moved_to_profile_id
  * @property int $indexable
  * @property string|null $followers_url
+ * @property array<string, mixed>|null $feature_approval
+ * @property string|null $actor_type
  * @property-read \Illuminate\Database\Eloquent\Collection<int, ProfileAlias> $aliases
  * @property-read int|null $aliases_count
  * @property-read Avatar $avatar
@@ -152,6 +153,8 @@ class Profile extends Model
 {
     use HasFactory, HasSnowflakePrimary, SoftDeletes;
 
+    public const LAYOUTS = ['classic', 'centered', 'banner', 'compact'];
+
     /**
      * Indicates if the IDs are auto-incrementing.
      *
@@ -173,8 +176,13 @@ class Profile extends Model
             'last_status_at' => 'datetime',
             'purge_queued_at' => 'datetime',
             'purge_retry_count' => 'integer',
-            'status' => StatusEnumCast::class,
+            'feature_approval' => 'array',
         ];
+    }
+
+    public static function headerLayout(?string $value, bool $local): string
+    {
+        return $local && in_array($value, self::LAYOUTS, true) ? $value : 'classic';
     }
 
     public function user(): BelongsTo

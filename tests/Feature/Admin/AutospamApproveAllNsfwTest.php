@@ -1,12 +1,17 @@
 <?php
 
-use App\Http\Controllers\AdminController;
+use Laravel\Passport\Passport;
 use App\Models\AccountInterstitial;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Redis;
 
 uses(LazilyRefreshDatabase::class);
+
+beforeEach(function () {
+    Redis::spy();
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -32,8 +37,12 @@ it('preserves each status content warning from its own appeal meta on bulk appro
     $nsfwAppeal = AccountInterstitial::createFromStatus($nsfwStatus, 'post.autospam', 'account.moderation.post.autospam');
     $sfwAppeal = AccountInterstitial::createFromStatus($sfwStatus, 'post.autospam', 'account.moderation.post.autospam');
 
+    $admin = User::factory()->admin()->create();
+    $admin->refresh();
+    Passport::actingAs($admin, ['admin:read', 'admin:write']);
+
     // Trigger the bulk action from the SFW appeal (meta.is_nsfw = false).
-    (new AdminController)->reportsHandleSpamAction($sfwAppeal, 'mark-all-not-spam');
+    $this->postJson('/api/v1.2/admin/autospam/'.$sfwAppeal->id.'/action', ['action' => 'not_spam_account'])->assertOk();
 
     // The NSFW post must keep its content warning, not inherit the trigger's false.
     expect((bool) $nsfwStatus->fresh()->is_nsfw)->toBeTrue();

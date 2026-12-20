@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\AdminController;
+use Laravel\Passport\Passport;
 use App\Models\AccountInterstitial;
 use App\Models\Status;
 use App\Models\User;
@@ -65,7 +65,10 @@ it('does not re-open a previously handled confirmed-spam interstitial', function
     ]);
     $openAppeal = autospamInterstitial($user, $pending, handled: false, isSpam: true);
 
-    (new AdminController)->reportsHandleSpamAction($openAppeal, 'mark-all-not-spam');
+    $admin = User::factory()->admin()->create();
+    $admin->refresh();
+    Passport::actingAs($admin, ['admin:read', 'admin:write']);
+    $this->postJson('/api/v1.2/admin/autospam/'.$openAppeal->id.'/action', ['action' => 'not_spam_account'])->assertOk();
 
     // The previously-handled confirmed-spam record and its status are untouched.
     $handledAppeal->refresh();
@@ -87,7 +90,10 @@ it('still approves the open appeals', function () {
     ]);
     $openAppeal = autospamInterstitial($user, $pending, handled: false, isSpam: true);
 
-    (new AdminController)->reportsHandleSpamAction($openAppeal, 'mark-all-not-spam');
+    $admin = User::factory()->admin()->create();
+    $admin->refresh();
+    Passport::actingAs($admin, ['admin:read', 'admin:write']);
+    $this->postJson('/api/v1.2/admin/autospam/'.$openAppeal->id.'/action', ['action' => 'not_spam_account'])->assertOk();
 
     // The open appeal is resolved as not-spam and its post published.
     $openAppeal->refresh();

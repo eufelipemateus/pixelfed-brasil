@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\StatusEnums;
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
@@ -70,8 +71,8 @@ class AccountService
 
         $account['avatar_static'] = $account['avatar'];
         $account['bot'] = false;
-        $account['emojis'] = [];
-        $account['fields'] = [];
+        $account['emojis'] = $account['emojis'] ?? [];
+        $account['fields'] = ProfileFieldService::mastodonFields((int) $account['id']);
         $account['header'] = url('/storage/headers/missing.png');
         $account['header_static'] = url('/storage/headers/missing.png');
         $account['last_status_at'] = null;
@@ -364,7 +365,7 @@ class AccountService
         $following = self::formatNumber($account['following_count']).' Following, ';
         $followers = self::formatNumber($account['followers_count']).' Followers';
         $note = $account['note'] && strlen($account['note']) ?
-            ' · '.\Purify::clean(strip_tags(str_replace("\n", '', str_replace("\r", '', $account['note'])))) :
+            ' · '.CustomEmoji::strip(\Purify::clean(strip_tags(str_replace("\n", '', str_replace("\r", '', $account['note'])))), $account['emojis'] ?? []) :
             '';
 
         return $posts.$following.$followers.$note;

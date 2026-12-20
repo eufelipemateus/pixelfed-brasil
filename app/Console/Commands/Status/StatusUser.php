@@ -144,9 +144,9 @@ class StatusUser extends Command
         if ($status === StatusEnums::ACTIVE) {
             $ok[] = 'status = null (active)';
         } elseif (in_array($status, [StatusEnums::DELETED, StatusEnums::DELETE_QUEUE], true)) {
-            $problems[] = 'status = "'.$status->value().'" (treated as deleted account)';
+            $problems[] = 'status = "'.$status.'" (treated as deleted account)';
         } else {
-            $problems[] = 'status = "'.$status->value().'" (non-active status may restrict the account)';
+            $problems[] = 'status = "'.$status.'" (non-active status may restrict the account)';
         }
 
         // 3. Email verification (password reset requires a matching, valid email)
@@ -412,7 +412,7 @@ class StatusUser extends Command
             $this->comment('Similar usernames (case-insensitive match):');
             $rows = [];
             foreach ($similar as $u) {
-                $rows[] = [$u->id, $u->username, $u->email, $u->status?->value() ?? 'null', $u->deleted_at ?? 'null'];
+                $rows[] = [$u->id, $u->username, $u->email, $u->status ?? 'null', $u->deleted_at ?? 'null'];
             }
             $this->table(['id', 'username', 'email', 'status', 'deleted_at'], $rows);
         }

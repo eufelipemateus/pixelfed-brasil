@@ -1,10 +1,8 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Models\Instance;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 
@@ -18,22 +16,17 @@ describe('instance notes data type', function () {
             'unlisted' => false,
         ]);
 
-        $request = Request::create('/i/admin/instances/update', 'POST', [
-            'id' => $instance->id,
-            'banned' => 1,
-            'unlisted' => 1,
-            'notes' => 'spam ring',
-        ]);
-
-        app(AdminController::class)->postInstanceUpdateApi($request);
-
-        $instance->refresh();
-        expect(is_array($instance->notes))->toBeTrue();
-        expect($instance->notes)->toBe(['spam ring']);
-
         $admin = User::factory()->admin()->create();
         $admin->refresh();
-        Passport::actingAs($admin, ['admin:read']);
+        Passport::actingAs($admin, ['admin:read', 'admin:write']);
+        $this->patchJson('/api/v1.2/admin/servers/bad.example', [
+            'blocked' => true,
+            'unlisted' => true,
+            'notes' => 'spam ring',
+        ])->assertOk();
+
+        $instance->refresh();
+        expect($instance->notes)->toBe(['spam ring']);
 
         $this->getJson('/api/v1/admin/domain_blocks')
             ->assertOk()
@@ -51,13 +44,13 @@ describe('instance notes data type', function () {
             'notes' => ['via api'],
         ]);
 
-        $request = Request::create('/i/admin/instances/update', 'POST', [
-            'id' => $instance->id,
-            'banned' => 1,
+        $admin = User::factory()->admin()->create();
+        $admin->refresh();
+        Passport::actingAs($admin, ['admin:read', 'admin:write']);
+        $this->patchJson('/api/v1.2/admin/servers/bad2.example', [
+            'blocked' => true,
             'notes' => 'updated note',
-        ]);
-
-        app(AdminController::class)->postInstanceUpdateApi($request);
+        ])->assertOk();
 
         $instance->refresh();
         expect(is_array($instance->notes))->toBeTrue();
