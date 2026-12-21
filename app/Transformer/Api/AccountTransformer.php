@@ -56,6 +56,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
         $is_admin = ! $local ? false : in_array($profile->id, $adminIds);
         $acct = $local ? $profile->username : substr($profile->username, 1);
         $username = $local ? $profile->username : explode('@', $acct)[0];
+        $label = $local ? $profile->label : null;
         $res = [
             'id' => (string) $profile->id,
             'username' => $username,
@@ -74,6 +75,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
             'website' => $profile->website,
             'local' => (bool) $local,
             'is_admin' => (bool) $is_admin,
+            'label' => $label?->only(['label', 'description', 'background_color', 'text_color']),
             'created_at' => $profile->created_at->toJSON(),
             'header_bg' => $profile->header_bg,
             'last_fetched_at' => $local ? null : $profile->last_fetched_at?->toJSON(),

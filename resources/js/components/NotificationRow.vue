@@ -10,7 +10,7 @@ import PostLink from '@/components/PostLink.vue'
 import StarterKitNotificationActions from '@/components/StarterKitNotificationActions.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { CustomEmoji } from '@/types/pixelfed'
-import { formatCount, timeAgo } from '@/utils/format'
+import { formatCount, notificationTimeAgo } from '@/utils/format'
 import { isVideo } from '@/utils/media'
 import type { NotificationEntry } from '@/utils/notifications'
 import { kitRoute } from '@/utils/starterKits'
@@ -28,6 +28,7 @@ const props = withDefaults(
 )
 
 const removed = ref(false)
+const pageLocale = document.documentElement.lang || 'en-US'
 const first = computed(() => props.entry.accounts[0])
 const second = computed(() => props.entry.accounts[1])
 const others = computed(() => props.entry.total - Math.min(2, props.entry.accounts.length))
@@ -205,7 +206,7 @@ const parts = computed<Part[]>(() => {
       </RouterLink>
       <bdi v-else class="font-semibold">{{ staff.name }}</bdi>
       {{ staffText }}
-      <span class="whitespace-nowrap text-mute">{{ timeAgo(entry.createdAt, 'short') }}</span>
+      <span class="whitespace-nowrap text-mute">{{ notificationTimeAgo(entry.createdAt, pageLocale) }}</span>
     </p>
 
     <p
@@ -221,7 +222,7 @@ const parts = computed<Part[]>(() => {
         </RouterLink>
         <EmojiText v-else :text="part.text" :emojis="part.emojis" />
       </template>
-      <span class="whitespace-nowrap text-mute">{{ timeAgo(entry.createdAt, 'short') }}</span>
+      <span class="whitespace-nowrap text-mute">{{ notificationTimeAgo(entry.createdAt, pageLocale) }}</span>
     </p>
 
     <FollowButton v-if="entry.type === 'follow'" :account="first" variant="text" class="shrink-0 pl-2" />

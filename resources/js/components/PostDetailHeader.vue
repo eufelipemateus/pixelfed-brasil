@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AccountHover from '@/components/AccountHover.vue'
+import AccountLabelBadge from '@/components/AccountLabelBadge.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
@@ -48,14 +49,17 @@ const isSelf = computed(() => user.value?.id === props.status.account.id)
       :to="profile"
     />
     <div class="flex min-w-0 flex-1 flex-col">
-      <AccountHover
-        :to="profile"
-        :acct="status.account.acct"
-        :account="status.account"
-        :text="status.account.acct"
-        :long-press="false"
-        link-class="truncate leading-[18px] font-semibold"
-      />
+      <div class="flex min-w-0 items-center gap-1.5">
+        <AccountHover
+          :to="profile"
+          :acct="status.account.acct"
+          :account="status.account"
+          :text="status.account.acct"
+          :long-press="false"
+          link-class="min-w-0 truncate leading-[18px] font-semibold"
+        />
+        <AccountLabelBadge :label="status.account.label" />
+      </div>
       <span v-if="video" class="truncate text-caption text-mute" data-remote-video-source>
         <template v-if="channel">
           on

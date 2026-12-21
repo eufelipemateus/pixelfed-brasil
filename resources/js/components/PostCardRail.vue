@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AccountHover from '@/components/AccountHover.vue'
+import AccountLabelBadge from '@/components/AccountLabelBadge.vue'
 import ActionBar from '@/components/ActionBar.vue'
 import CameraInline from '@/components/camera/CameraInline.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
@@ -73,14 +74,17 @@ const tr = useStatusTranslation(() => post.value)
         :to="profile"
       />
       <div class="flex min-w-0 flex-1 flex-col justify-center">
-        <AccountHover
-          :to="profile"
-          :acct="post.account.acct"
-          :account="post.account"
-          :text="post.account.acct"
-          :long-press="false"
-          link-class="truncate leading-[18px] font-semibold"
-        />
+        <div class="flex min-w-0 items-center gap-1.5">
+          <AccountHover
+            :to="profile"
+            :acct="post.account.acct"
+            :account="post.account"
+            :text="post.account.acct"
+            :long-press="false"
+            link-class="min-w-0 truncate leading-[18px] font-semibold"
+          />
+          <AccountLabelBadge :label="post.account.label" />
+        </div>
         <span v-if="video && !compact" class="truncate text-caption text-mute" data-remote-video-source>
           <template v-if="channel">
             on

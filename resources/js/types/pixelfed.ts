@@ -8,6 +8,13 @@ export interface CustomEmoji {
   category?: string | null
 }
 
+export interface AccountLabel {
+  label: string
+  description: string | null
+  background_color: string
+  text_color: string
+}
+
 export interface Account {
   id: string
   username: string
@@ -25,6 +32,7 @@ export interface Account {
   pronouns?: string[]
   location?: string | null
   is_admin?: boolean
+  label?: AccountLabel | null
   is_staff?: boolean
   discover_in_nav?: boolean
   created_at?: string

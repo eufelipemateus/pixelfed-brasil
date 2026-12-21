@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AccountLabelBadge from '@/components/AccountLabelBadge.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -118,6 +119,7 @@ const stats = computed(() => {
             @{{ account.acct }}
             <template v-if="pronouns">· {{ pronouns }}</template>
           </span>
+          <AccountLabelBadge :label="account.label" />
           <span
             v-if="relationship.data.value?.followed_by"
             class="inline-flex h-5 items-center rounded-md bg-tile px-1.5 text-caption font-semibold text-ink-soft"

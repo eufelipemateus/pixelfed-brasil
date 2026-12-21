@@ -156,8 +156,8 @@ return [
     'donate_server_desc' => 'Hospedagem de alto desempenho em solo brasileiro para baixa latência.',
     'donate_storage_title' => 'Armazenamento',
     'donate_storage_desc' => 'Backups e storage para garantir que suas fotos nunca desapareçam.',
-    'donate_maintenance_title' => 'Manutenção',
-    'donate_maintenance_desc' => 'Desenvolvimento de nossos <strong>forks exclusivos</strong> e atualizações de segurança.',
+    'donate_moderation_title' => 'Moderação',
+    'donate_moderation_desc' => 'Análise de denúncias, moderação de conteúdo e cuidado com a segurança da comunidade.',
 
     // site/app
     'app_title' => 'Baixe o Aplicativo do Pixelfed Brasil',

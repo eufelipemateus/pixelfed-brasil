@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AccountLabelBadge from '@/components/AccountLabelBadge.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import type { Account, Relationship } from '@/types/pixelfed'
@@ -42,6 +43,7 @@ const titleClass = computed(
       :class="center ? 'justify-center' : ''"
     >
       <span class="wrap-anywhere">@{{ account.acct }}</span>
+      <AccountLabelBadge :label="account.label" />
       <template v-if="pronouns">
         <span aria-hidden="true">·</span>
         <span>{{ pronouns }}</span>

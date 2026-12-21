@@ -1,6 +1,6 @@
 export type TimeAgoStyle = 'short' | 'long'
 
-const TIME_AGO_STEPS: { max: number; unit: number; short: string; long: string }[] = [
+const TIME_AGO_STEPS: { max: number; unit: number; short: string; long: Intl.RelativeTimeFormatUnit }[] = [
   { max: 60, unit: 1, short: 's', long: 'second' },
   { max: 3600, unit: 60, short: 'm', long: 'minute' },
   { max: 86400, unit: 3600, short: 'h', long: 'hour' },
@@ -10,35 +10,65 @@ const TIME_AGO_STEPS: { max: number; unit: number; short: string; long: string }
   { max: Infinity, unit: 31536000, short: 'y', long: 'year' },
 ]
 
-export function timeAgo(
-  input: string | number | Date | null | undefined,
-  style: TimeAgoStyle = 'long',
-  now: number = Date.now(),
-): string {
+type TimeAgoInput = string | number | Date | null | undefined
+
+function elapsedSeconds(input: TimeAgoInput, now: number): number | null {
   if (input == null) {
-    return ''
+    return null
   }
 
   const ms = input instanceof Date ? input.getTime() : new Date(input).getTime()
 
   if (!Number.isFinite(ms)) {
-    return ''
+    return null
   }
 
-  const seconds = Math.max(0, Math.floor((now - ms) / 1000))
+  return Math.max(0, Math.floor((now - ms) / 1000))
+}
+
+function elapsedStep(seconds: number) {
+  const step = TIME_AGO_STEPS.find((item) => seconds < item.max) ?? TIME_AGO_STEPS[TIME_AGO_STEPS.length - 1]
+  return { step, value: Math.max(1, Math.floor(seconds / step.unit)) }
+}
+
+export function timeAgo(input: TimeAgoInput, style: TimeAgoStyle = 'long', now: number = Date.now()): string {
+  const seconds = elapsedSeconds(input, now)
+
+  if (seconds === null) {
+    return ''
+  }
 
   if (seconds < 45) {
     return style === 'short' ? 'now' : 'just now'
   }
 
-  const step = TIME_AGO_STEPS.find((s) => seconds < s.max) ?? TIME_AGO_STEPS[TIME_AGO_STEPS.length - 1]
-  const value = Math.max(1, Math.floor(seconds / step.unit))
+  const { step, value } = elapsedStep(seconds)
 
   if (style === 'short') {
     return `${value}${step.short}`
   }
 
   return `${value} ${step.long}${value === 1 ? '' : 's'} ago`
+}
+
+export function notificationTimeAgo(input: TimeAgoInput, locale: string, now: number = Date.now()): string {
+  if (!/^pt(?:-|$)/i.test(locale)) {
+    return timeAgo(input, 'short', now)
+  }
+
+  const seconds = elapsedSeconds(input, now)
+  if (seconds === null) {
+    return ''
+  }
+  if (seconds < 45) {
+    return 'agora'
+  }
+
+  const { step, value } = elapsedStep(seconds)
+  return new Intl.RelativeTimeFormat(locale === 'pt' ? 'pt-BR' : locale, {
+    numeric: 'auto',
+    style: 'short',
+  }).format(-value, step.long)
 }
 
 const countFormat = new Intl.NumberFormat()

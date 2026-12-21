@@ -6,6 +6,7 @@ import {
   formatLongDate,
   formatMonthYear,
   formatShortCount,
+  notificationTimeAgo,
   pluralize,
   timeAgo,
 } from '@/utils/format'
@@ -40,6 +41,21 @@ describe('timeAgo', () => {
   it('accepts Date objects and ISO strings', () => {
     expect(timeAgo(new Date(now - 3600_000), 'short', now)).toBe('1h')
     expect(timeAgo(new Date(now - 3600_000).toISOString(), 'short', now)).toBe('1h')
+  })
+})
+
+describe('notificationTimeAgo', () => {
+  const now = Date.UTC(2025, 0, 1, 12, 0, 0)
+
+  it('uses Portuguese relative times when the page language is Portuguese', () => {
+    expect(notificationTimeAgo(now - 10_000, 'pt-BR', now)).toBe('agora')
+    expect(notificationTimeAgo(now - 5 * 60_000, 'pt-BR', now)).toContain('há 5 min')
+    expect(notificationTimeAgo(now - 2 * 86400_000, 'pt-BR', now)).toBe('anteontem')
+  })
+
+  it('keeps the compact English format for English pages', () => {
+    expect(notificationTimeAgo(now - 5 * 60_000, 'en-US', now)).toBe('5m')
+    expect(notificationTimeAgo(null, 'pt-BR', now)).toBe('')
   })
 })
 

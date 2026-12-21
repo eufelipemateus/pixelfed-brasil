@@ -93,7 +93,7 @@
         <section class="mt-14 border-t border-line pt-8 sm:mt-16" aria-labelledby="donate-impact-title">
             <h2 id="donate-impact-title" class="font-display text-[25px] leading-[1.15] font-bold tracking-[-0.035em]">{{ __('site.donate_impact_title') }}</h2>
             <div class="mt-5 grid min-w-0 gap-4 md:grid-cols-3">
-                @foreach (['server', 'storage', 'maintenance'] as $index => $item)
+                @foreach (['server', 'storage', 'moderation'] as $index => $item)
                     <section class="min-w-0 rounded-[22px] bg-tile p-6">
                         <span class="text-small font-bold tabular-nums text-[#d45e0a] dark:text-[#ff9a45]">0{{ $index + 1 }}</span>
                         <h3 class="mt-4 font-display text-[21px] font-bold tracking-[-0.025em]">{{ __('site.donate_'.$item.'_title') }}</h3>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AccountHover from '@/components/AccountHover.vue'
+import AccountLabelBadge from '@/components/AccountLabelBadge.vue'
 import ActionBar from '@/components/ActionBar.vue'
 import CameraInline from '@/components/camera/CameraInline.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
@@ -83,6 +84,7 @@ const tr = useStatusTranslation(() => post.value)
           :long-press="false"
           :link-class="compact ? 'truncate font-semibold' : 'truncate font-display text-title-sm'"
         />
+        <AccountLabelBadge :label="post.account.label" />
         <PostLink :status="status" :siblings="siblings" class="shrink-0 text-small text-mute">
           <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
         </PostLink>
