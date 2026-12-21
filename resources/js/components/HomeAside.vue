@@ -48,7 +48,9 @@ const menuOpen = ref(false)
       class="flex flex-wrap gap-x-3.5 gap-y-1.5 text-caption text-mute"
       :class="visible || !user ? 'mt-2' : '-mt-1 pl-14'"
     >
-      <RouterLink :to="{ name: 'about' }">About</RouterLink>
+      <a href="/about">About</a>
+      <a v-if="appConfig.brasilEnabled" href="/donate">Apoie</a>
+      <a v-if="appConfig.brasilEnabled" href="/app">App</a>
       <RouterLink :to="{ name: 'communityGuidelines' }">Community Guidelines</RouterLink>
       <a href="/site/help">Help</a>
       <RouterLink :to="{ name: 'newsroom' }">Newsroom</RouterLink>

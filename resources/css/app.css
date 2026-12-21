@@ -3,6 +3,10 @@
 @import "./prose.css" layer(components);
 @import "./transitions.css";
 @source "../views/webui.blade.php";
+@source "../views/layouts/site.blade.php";
+@source "../views/site/about.blade.php";
+@source "../views/site/donate.blade.php";
+@source "../views/site/app.blade.php";
 
 @custom-variant rail (&:where([data-layout=rail], [data-layout=rail] *));
 @custom-variant dock (&:where([data-layout=dock], [data-layout=dock] *));

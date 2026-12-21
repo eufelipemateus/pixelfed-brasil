@@ -106,14 +106,19 @@
             <span>{{ config('pixelfed.domain.app') }}</span>
             <nav aria-label="{{ __('Footer') }}" class="flex flex-wrap gap-x-5 gap-y-2">
                 <a href="/site/about" class="hover:text-ink">{{ __('About') }}</a>
-                @if (strtolower((string) config('pixelfed.domain.app')) === 'pixelfed.com.br')
+                @if (config('pixelfed.brasil.enabled'))
                     <a href="/site/donate" class="hover:text-ink">{{ __('site.donate') }}</a>
+                    <a href="/app" class="hover:text-ink">App</a>
                 @endif
                 <a href="/site/help" class="hover:text-ink">{{ __('Help') }}</a>
                 <a href="/site/terms" class="hover:text-ink">{{ __('Terms') }}</a>
                 <a href="/site/privacy" class="hover:text-ink">{{ __('Privacy') }}</a>
                 <a href="/site/language" class="hover:text-ink">{{ __('Language') }}</a>
-                <a href="https://pixelfed.org" rel="noopener" class="hover:text-ink">{{ __('Powered by Pixelfed') }}</a>
+                @if (config('pixelfed.brasil.enabled'))
+                    <span>Mantido por <a href="https://felipemateus.com" rel="noopener" class="hover:text-ink">Felipe Mateus</a></span>
+                @else
+                    <a href="https://pixelfed.org" rel="noopener" class="hover:text-ink">{{ __('Powered by Pixelfed') }}</a>
+                @endif
             </nav>
         </div>
     </footer>

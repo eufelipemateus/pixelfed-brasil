@@ -325,6 +325,10 @@ return [
      **/
     'app_felipemateus' => false,
 
+    'brasil' => [
+        'enabled' => (bool) env('PIXELFED_BRASIL_ENABLED', env('APP_DOMAIN') === 'pixelfed.com.br'),
+    ],
+
     'translation' => [
         'enabled' => env('TRANSLATION_ENABLED', false),
         'users_limited' => env('TRANSLATION_USERS_LIMITED', false),

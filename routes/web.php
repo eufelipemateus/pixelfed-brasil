@@ -355,6 +355,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::redirect('/', '/');
         Route::get('about', [SiteController::class, 'about'])->name('site.about');
         Route::get('donate', [SiteController::class, 'donate'])->name('site.donate');
+        Route::get('app', [SiteController::class, 'app'])->name('site.app');
         Route::view('help', 'site.help')->name('site.help');
         Route::redirect('developer-api', '/site/open-source')->name('site.developers');
         Route::view('fediverse', 'site.fediverse')->name('site.fediverse');

@@ -13,7 +13,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\ViewErrorBag;
 
 class SiteController extends Controller
@@ -49,19 +48,7 @@ class SiteController extends Controller
 
     public function about(): View
     {
-        if (strtolower((string) config('pixelfed.domain.app')) === 'pixelfed.com.br') {
-            return view('webui', ['meta' => new \App\Support\PageMeta(
-                title: WebUiMeta::title(__('site.about_title')),
-                siteName: WebUiMeta::siteName(),
-                ogTitle: __('site.about_title'),
-                description: __('site.about_description'),
-                canonical: url('/site/about'),
-                image: url('/img/pixelfed.png'),
-                card: 'summary_large_image',
-            )]);
-        }
-
-        return view('webui', ['meta' => WebUiMeta::page(__('About'), '/site/about', WebUiMeta::home()->description)]);
+        return view('site.about');
     }
 
     public function communityGuidelines(): View
@@ -158,14 +145,18 @@ class SiteController extends Controller
         return view('webui', ['meta' => WebUiMeta::page(__('Legal notice'), '/site/legal-notice')]);
     }
 
-    public function donate(): string
+    public function donate(): View
     {
-        return Cache::remember('site.donate:'.app()->getLocale(), now()->addMinutes(15), fn () => view('site.donate')->render());
+        abort_unless(config('pixelfed.brasil.enabled'), 404);
+
+        return view('site.donate');
     }
 
-    public function app(): string
+    public function app(): View
     {
-        return Cache::remember('site.app_v2:'.app()->getLocale(), now()->addMinutes(15), fn () => view('site.app')->render());
+        abort_unless(config('pixelfed.brasil.enabled'), 404);
+
+        return view('site.app');
     }
 
     public function curatedOnboarding(Request $request): RedirectResponse|View

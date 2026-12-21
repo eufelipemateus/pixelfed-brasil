@@ -28,7 +28,7 @@ withDefaults(defineProps<{ wide?: boolean }>(), { wide: false })
     </div>
 
     <footer class="mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-small text-mute">
-      <RouterLink to="/site/about" class="hover:text-ink">About</RouterLink>
+      <a href="/about" class="hover:text-ink">About</a>
       <RouterLink to="/site/terms" class="hover:text-ink">Terms</RouterLink>
       <RouterLink to="/site/privacy" class="hover:text-ink">Privacy</RouterLink>
     </footer>

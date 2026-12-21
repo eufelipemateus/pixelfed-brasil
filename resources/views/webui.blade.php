@@ -1,26 +1,5 @@
 @php
     $meta ??= \App\Services\WebUiMeta::basic();
-    $brasilAbout = strtolower((string) config('pixelfed.domain.app')) === 'pixelfed.com.br' ? [
-        'journey' => __('site.about_journey'),
-        'intro' => strip_tags(__('site.about_intro')),
-        'instanceTitle' => __('site.about_section_pixelfedbr_title'),
-        'instanceText' => strip_tags(__('site.about_section_pixelfedbr_text')),
-        'missionTitle' => __('site.our_mission'),
-        'missionText' => strip_tags(__('site.our_mission_text')),
-        'founderTitle' => __('site.who_makes_pixelfed_brasil'),
-        'founderText' => __('site.founder_intro'),
-        'history2022Title' => __('site.history_2022_title'),
-        'history2022Text' => __('site.history_2022_text'),
-        'history2023Title' => __('site.history_2023_title'),
-        'history2023Text' => __('site.history_2023_text'),
-        'privacyTitle' => __('site.commitment_lgpd_title'),
-        'privacyText' => strip_tags(__('site.commitment_lgpd_text')),
-        'supportTitle' => __('site.support_our_instance'),
-        'supportText' => __('site.support_our_instance_text'),
-        'donate' => __('site.donate'),
-        'independentTitle' => __('site.not_what_we_are_title'),
-        'independentText' => strip_tags(__('site.not_what_we_are_text')),
-    ] : null;
 @endphp
 <!doctype html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -93,7 +72,7 @@
         data-base="{{ $base ?? '/' }}"
         data-name="{{ $meta->siteName }}"
         data-domain="{{ config('pixelfed.domain.app') }}"
-        data-brasil-about="{{ $brasilAbout ? json_encode($brasilAbout, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) : '' }}"
+        data-brasil-enabled="{{ config('pixelfed.brasil.enabled') ? '1' : '0' }}"
         data-online-users="{{ config('instance.limit_users_active.enabled') ? \App\Services\SessionService::getTotalActiveSessions() : 0 }}"
         data-online-enabled="{{ config('instance.limit_users_active.enabled') ? '1' : '0' }}"
         data-guest="{{ auth()->check() ? '0' : '1' }}"

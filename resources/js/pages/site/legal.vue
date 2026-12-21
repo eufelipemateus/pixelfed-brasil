@@ -41,7 +41,7 @@ const pill =
       <p class="text-mute">
         {{ missing ? 'This server has not published this page.' : 'Check your connection and try again.' }}
       </p>
-      <RouterLink v-if="missing" :to="{ name: 'about' }" :class="pill">About this server</RouterLink>
+      <a v-if="missing" href="/about" :class="pill">About this server</a>
       <button v-else type="button" :class="pill" @click="query.refetch()">Try again</button>
     </div>
 

@@ -3,24 +3,24 @@
     "entity": {
         "type": "individual",
         "role": "owner",
-        "name": "Daniel Supernault",
-        "email": "danielsupernault@gmail.com",
+        "name": "Felipe Mateus",
+        "email": "suporte@felipemateus.com",
         "phone": "",
-        "description": "I'm the developer behind Pixelfed, an open-source, federated photo-sharing platform that prioritizes privacy, community, and creativity. With a passion for building ethical alternatives to mainstream social networks, I have championed decentralized technologies and empowered users to share their stories without compromising their digital autonomy. As the driving force behind Pixelfed, I combine innovative development with a thoughtful approach to user experience, fostering an online space that feels personal, authentic, and inclusive.",
+        "description": "I maintain Pixelfed Brasil, an independent Brazilian Pixelfed instance and fork.",
         "webpageUrl": {
-            "url": "https://github.com/pixelfed/pixelfed"
+            "url": "https://felipemateus.com"
         }
     },
     "projects": [
         {
-            "guid": "pixelfed",
-            "name": "Pixelfed",
-            "description": "Pixelfed is a free, open-source photo-sharing platform designed to put users in control of their content. Built on the principles of decentralization, Pixelfed offers a refreshing alternative to traditional social media, prioritizing privacy, community, and ethical design. Whether you're an artist, photographer, or someone who loves sharing moments, Pixelfed lets you connect and create without intrusive ads, algorithms, or data exploitation. Fully federated and part of the Fediverse, Pixelfed empowers users to join or host their own instances while still connecting with a global network of creatives and communities. It's not just a platform—it's a movement toward a better, more user-centered internet.",
+            "guid": "pixelfed-brasil",
+            "name": "Pixelfed Brasil",
+            "description": "An independent Brazilian Pixelfed instance and open-source fork for sharing photos across the Fediverse.",
             "webpageUrl": {
-                "url": "https://github.com/pixelfed/pixelfed"
+                "url": "https://pixelfed.com.br"
             },
             "repositoryUrl": {
-                "url": "https://github.com/pixelfed/pixelfed"
+                "url": "https://github.com/eufelipemateus/pixelfed-brasil"
             },
             "licenses": ["spdx:AGPL-3.0"],
             "tags": ["activitypub", "fediverse", "laravel", "pixelfed"]
@@ -29,38 +29,22 @@
     "funding": {
         "channels": [
             {
-                "guid": "github-sponsors",
+                "guid": "apoia-se",
                 "type": "payment-provider",
-                "address": "https://github.com/sponsors/dansup",
-                "description": "Sponsor me through Github."
-            },
-            {
-                "guid": "paypal-sponsors",
-                "type": "payment-provider",
-                "address": "https://www.paypal.com/paypalme/dansup",
-                "description": "Sponsor me through Paypal."
+                "address": "https://apoia.se/pixelfedbrasil",
+                "description": "Support Pixelfed Brasil on Apoia.se."
             }
         ],
         "plans": [
             {
-                "guid": "developer-time",
+                "guid": "monthly-support",
                 "status": "active",
-                "name": "Developer compensation",
-                "description": "This will cover the cost of one developer working part-time on the projects.",
+                "name": "Monthly support",
+                "description": "Contributions help pay for hosting, photo storage and maintenance of Pixelfed Brasil.",
                 "amount": 0,
-                "currency": "USD",
+                "currency": "BRL",
                 "frequency": "monthly",
-                "channels": ["github-sponsors", "paypal-sponsors"]
-            },
-            {
-                "guid": "support-plan",
-                "status": "active",
-                "name": "Support plan",
-                "description": "Pay anything you wish/can to show your support for the projects.",
-                "amount": 0,
-                "currency": "USD",
-                "frequency": "one-time",
-                "channels": ["github-sponsors", "paypal-sponsors"]
+                "channels": ["apoia-se"]
             }
         ],
         "history": []

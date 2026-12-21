@@ -1,153 +1,114 @@
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}">
-
-<head>
-
-    <title>{{ __('site.app_title') }}</title>
-    <meta name="description" content="{{ __('site.app_description') }}">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://pixelfed.com.br/app">
-    <meta property="og:title" content="{{ __('site.app_og_title') }}">
-    <meta property="og:description" content="{{ __('site.app_og_description') }}">
-    <meta property="og:image" content="https://pixelfed.com.br/img/pixelfed.png">
-
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://pixelfed.com.br/app">
-    <meta property="twitter:title" content="Pixelfed Brasil">
-    <meta property="twitter:description" content="{{ __('site.app_description') }}">
-    <meta property="twitter:image" content="https://pixelfed.com.br/img/pixelfed.png">
-
-    <script type="application/ld+json">
-        {
-            "@@context": "https://schema.org",
-            "@@type": "SoftwareApplication",
-            "@@id": "https://pixelfed.app.br/#software",
-            "name": "Aplicativo Pixelfed Brasil",
-            "operatingSystem": ["Web", "Linux", "Windows", "Android"],
-            "applicationCategory": "SocialNetworkingApplication",
-            "offers": {
-                "@@type": "Offer",
-                "price": "0",
-                "priceCurrency": "BRL"
-            },
-            "downloadUrl": [
-                "https://pixelfed.app.br",
-                "https://snapcraft.io/pixelfed-brasil",
-                "https://www.microsoft.com/store/apps/9ntgldsdchpx",
-                "https://play.google.com/store/apps/details?id=br.com.pixefed.app"
+@php
+    $downloads = [
+        ['url' => 'https://pixelfed.app.br', 'icon' => '🌐', 'title' => __('site.app_download_web'), 'description' => __('site.app_download_web_desc')],
+        ['url' => 'https://snapcraft.io/pixelfed-brasil', 'badge' => '/img/site/app/snap-store.svg', 'badge_alt' => 'Snap Store', 'badge_width' => 182, 'badge_height' => 56, 'title' => __('site.app_download_linux'), 'description' => __('site.app_download_linux_desc')],
+        ['url' => 'https://apps.microsoft.com/detail/9ntgldsdchpx', 'badge' => '/img/site/app/microsoft-store.svg', 'badge_alt' => 'Microsoft Store', 'badge_width' => 161, 'badge_height' => 44, 'title' => __('site.app_download_windows'), 'description' => __('site.app_download_windows_desc')],
+        ['url' => 'https://play.google.com/store/apps/details?id=br.com.pixelfed.app', 'badge' => '/img/site/app/google-play.png', 'badge_alt' => 'Google Play', 'badge_width' => 646, 'badge_height' => 250, 'title' => __('site.app_download_android'), 'description' => __('site.app_download_android_desc')],
+    ];
+    $organizationId = url('/').'#organization';
+    $websiteId = url('/').'#website';
+    $softwareId = url('/app').'#software';
+    $schema = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                '@id' => $organizationId,
+                'name' => 'Pixelfed Brasil',
+                'url' => url('/'),
+                'logo' => url('/img/pixelfed_transparent.png'),
             ],
-            "aggregateRating": {
-                "@@type": "AggregateRating",
-                "ratingValue": "5",
-                "reviewCount": "100"
-            },
-            "publisher": {
-                "@@id": "https://pixelfed.com.br/#organization"
-            }
-        }
-    </script>
-    <script type="application/ld+json">
-        {
-            "@@ontext": "https://schema.org",
-            "@@type": "WebSite",
-            "@@id": "https://pixelfed.com.br/#website",
-            "url": "https://pixelfed.com.br",
-            "name": "Pixelfed Brasil",
-            "publisher": {
-                "@id": "https://pixelfed.com.br/#organization"
-            }
-        }
-    </script>
-    <link href="{{ mix('css/app.css') }}" rel="stylesheet">
-    <style>
-        .app-store-mark {
-            align-items: center;
-            display: flex;
-            height: 56px;
-            justify-content: center;
-        }
+            [
+                '@type' => 'WebSite',
+                '@id' => $websiteId,
+                'name' => 'Pixelfed Brasil',
+                'url' => url('/'),
+                'publisher' => ['@id' => $organizationId],
+            ],
+            [
+                '@type' => 'SoftwareApplication',
+                '@id' => $softwareId,
+                'name' => __('site.app_schema_name'),
+                'description' => __('site.app_description'),
+                'url' => $downloads[0]['url'],
+                'image' => url('/img/pixelfed_transparent.png'),
+                'inLanguage' => str_replace('_', '-', app()->getLocale()),
+                'operatingSystem' => ['Web', 'Linux', 'Windows', 'Android'],
+                'applicationCategory' => 'SocialNetworkingApplication',
+                'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
+                'installUrl' => array_slice(array_column($downloads, 'url'), 1),
+                'publisher' => ['@id' => $organizationId],
+                'mainEntityOfPage' => ['@id' => url('/app').'#webpage'],
+            ],
+            [
+                '@type' => 'WebPage',
+                '@id' => url('/app').'#webpage',
+                'url' => url('/app'),
+                'name' => __('site.app_title'),
+                'description' => __('site.app_description'),
+                'inLanguage' => str_replace('_', '-', app()->getLocale()),
+                'isPartOf' => ['@id' => $websiteId],
+                'mainEntity' => ['@id' => $softwareId],
+            ],
+        ],
+    ];
+@endphp
+@extends('layouts.site')
 
-        .app-store-mark img {
-            height: 56px;
-            max-width: 100%;
-            object-fit: contain;
-            width: 182px;
-        }
+@section('title', __('site.app_title'))
+@section('description', __('site.app_description'))
+@section('canonical', url('/app'))
 
-        .app-store-mark-web {
-            font-size: 2.5em;
-            line-height: 56px;
-        }
-    </style>
-</head>
-<body>
-    <main id="content">
-        <div class="container">
-            <p class="text-right mt-3">
-                <a href="/" class="font-weight-bold text-dark">{{ __('site.home') }}</a>
-                <a href="{{route('newsroom.index')}}" class="ml-4 font-weight-bold text-dark">{{ __('site.newsroom') }}</a>
-            </p>
-            <h1 class="mb-4 text-center">{{ __('site.app_title') }}</h1>
-            <div class="row justify-content-center mb-5">
-                <div class="col-lg-8">
-                    <div class="card shadow p-4 mb-4">
-                        <h2 class="h4 font-weight-bold mb-3 text-center">{{ __('site.app_features_title') }}</h2>
-                        <ul class="list-unstyled mb-0" style="font-size:1.15rem;">
-                            <li class="mb-2"><span style="font-size:1.5em;">🌍</span> {{ __('site.app_feature_fediverse') }}</li>
-                            <li class="mb-2"><span style="font-size:1.5em;">🇧🇷</span> {{ __('site.app_feature_portuguese') }}</li>
-                            <li class="mb-2"><span style="font-size:1.5em;">🔒</span> {{ __('site.app_feature_privacy') }}</li>
-                            <li class="mb-2"><span style="font-size:1.5em;">✨</span> {{ __('site.app_feature_photography') }}</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div class="row justify-content-center">
-                <div class="col-md-6 col-lg-3 mb-4">
-                    <a href="https://pixelfed.app.br" class="text-decoration-none" target="_blank" rel="noopener noreferrer">
-                        <div class="card h-100 text-center shadow-sm p-4">
-                            <div class="app-store-mark app-store-mark-web" aria-hidden="true">🌐</div>
-                            <h3 class="h5 mt-3 mb-2">{{ __('site.app_download_web') }}</h3>
-                            <p class="mb-0 text-muted">{{ __('site.app_download_web_desc') }}</p>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-6 col-lg-3 mb-4">
-                    <a href="https://snapcraft.io/pixelfed-brasil" class="text-decoration-none" target="_blank" rel="noopener noreferrer">
-                        <div class="card h-100 text-center shadow-sm p-4">
-                            <div class="app-store-mark">
-                                <img src="https://assets.ubuntu.com/v1/b16729d2-snap-store-black.svg" alt="Snap Store" width="182" height="56">
-                            </div>
-                            <h3 class="h5 mt-3 mb-2">{{ __('site.app_download_linux') }}</h3>
-                            <p class="mb-0 text-muted">{{ __('site.app_download_linux_desc') }}</p>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-6 col-lg-3 mb-4">
-                    <a href="https://apps.microsoft.com/detail/9ntgldsdchpx" class="text-decoration-none" target="_blank" rel="noopener noreferrer">
-                        <div class="card h-100 text-center shadow-sm p-4">
-                            <div class="app-store-mark">
-                                <img src="https://get.microsoft.com/images/pt-br%20dark.svg" alt="Microsoft Store" width="161" height="44">
-                            </div>
-                            <h3 class="h5 mt-3 mb-2">{{ __('site.app_download_windows') }}</h3>
-                            <p class="mb-0 text-muted">{{ __('site.app_download_windows_desc') }}</p>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-6 col-lg-3 mb-4">
-                    <a href="https://play.google.com/store/apps/details?id=br.com.pixelfed.app" class="text-decoration-none" target="_blank" rel="noopener noreferrer">
-                        <div class="card h-100 text-center shadow-sm p-4">
-                            <div class="app-store-mark">
-                                <img src="https://play.google.com/intl/en_us/badges/static/images/badges/pt-br_badge_web_generic.png" alt="Google Play" width="646" height="250">
-                            </div>
-                            <h3 class="h5 mt-3 mb-2">{{ __('site.app_download_android') }}</h3>
-                            <p class="mb-0 text-muted">{{ __('site.app_download_android_desc') }}</p>
-                        </div>
-                    </a>
-                </div>
-            </div>
+@section('head')
+    <script type="application/ld+json">@json($schema)</script>
+@endsection
+
+@section('content')
+    <header class="grid gap-8 md:grid-cols-[minmax(0,1fr)_320px] md:items-center md:gap-12">
+        <div>
+            <span class="inline-flex rounded-full bg-tile px-3 py-1.5 text-small font-semibold text-ink-soft">Pixelfed Brasil · App</span>
+            <h1 class="mt-5 font-display text-[clamp(34px,5vw,56px)] leading-[1.06] font-bold tracking-[-0.045em] text-balance">{{ __('site.app_title') }}</h1>
+            <p class="mt-5 max-w-[650px] text-[18px] leading-[1.55] text-mute">{{ __('site.app_description') }}</p>
+            <a href="#plataformas" class="mt-7 inline-flex h-12 items-center justify-center rounded-full bg-ink px-7 font-semibold text-bg transition-colors hover:bg-[#ff6600]">{{ __('site.app_platforms_title') }}</a>
         </div>
-    </main>
-    @include('layouts.partial.footer')
-</body>
+        <div class="flex min-h-[280px] items-center justify-center overflow-hidden rounded-[32px]" style="background: linear-gradient(118deg, #ffb000 0%, #ff7725 14%, #ff5c34 26%, #eb0256 40%, #ff257e 50%, #a63fdb 62%, #0087ff 78%, #00fff0 90%, #03ff6e 100%)">
+            <span class="flex size-40 items-center justify-center rounded-[36px] bg-bg/95 shadow-2xl">
+                <img src="/img/pixelfed_transparent.png" width="144" height="144" alt="Pixelfed Brasil" class="size-36 object-contain">
+            </span>
+        </div>
+    </header>
 
-</html>
+    <section class="mt-16 border-t border-line pt-10" aria-labelledby="app-features">
+        <h2 id="app-features" class="max-w-[760px] font-display text-[28px] leading-[1.15] font-bold tracking-[-0.035em]">{{ __('site.app_features_title') }}</h2>
+        <ul class="mt-6 grid gap-x-10 md:grid-cols-2">
+            @foreach (['fediverse' => '🌍', 'portuguese' => '🇧🇷', 'privacy' => '🔒', 'photography' => '✨'] as $feature => $icon)
+                <li class="flex gap-4 border-t border-line py-5">
+                    <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-tile text-[21px]" aria-hidden="true">{{ $icon }}</span>
+                    <p class="pt-1 text-[16px] leading-[1.55] text-ink-soft">{{ __('site.app_feature_'.$feature) }}</p>
+                </li>
+            @endforeach
+        </ul>
+    </section>
+
+    <section id="plataformas" class="mt-14 border-t border-line pt-10" aria-labelledby="app-platforms">
+        <h2 id="app-platforms" class="font-display text-[28px] font-bold tracking-[-0.035em]">{{ __('site.app_platforms_title') }}</h2>
+        <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach ($downloads as $download)
+                <a href="{{ $download['url'] }}" target="_blank" rel="noopener noreferrer" class="group flex min-h-[220px] flex-col rounded-[28px] bg-tile p-6 transition-colors hover:bg-screen focus-visible:outline-2 focus-visible:outline-accent">
+                    <span class="flex h-14 w-full items-center overflow-hidden">
+                        @if (isset($download['badge']))
+                            <img src="{{ $download['badge'] }}" alt="{{ $download['badge_alt'] }}" width="{{ $download['badge_width'] }}" height="{{ $download['badge_height'] }}" class="w-[182px] max-w-full object-contain {{ $download['badge_alt'] === 'Google Play' ? 'h-[70px]' : 'h-14' }}">
+                        @else
+                            <span class="inline-flex h-14 w-[182px] max-w-full items-center gap-3 rounded-[4px] border border-[#5f5f5f] bg-[#202020] px-3 text-white">
+                                <span class="text-[28px] leading-none" aria-hidden="true">{{ $download['icon'] }}</span>
+                                <span class="text-[13px] leading-[1.15] font-semibold">{{ $download['title'] }}</span>
+                            </span>
+                        @endif
+                    </span>
+                    <h3 class="mt-6 font-display text-[21px] font-bold tracking-[-0.025em]">{{ $download['title'] }} <span aria-hidden="true" class="text-mute group-hover:text-ink">↗</span></h3>
+                    <p class="mt-2 text-small leading-[1.5] text-mute">{{ $download['description'] }}</p>
+                </a>
+            @endforeach
+        </div>
+    </section>
+@endsection

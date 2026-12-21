@@ -13,8 +13,8 @@ This setup uses `serversideup/php:8.5-frankenphp` as the base image and is desig
 
 1. **Clone and prepare the privledges**
     ```bash
-    git clone https://github.com/pixelfed/pixelfed
-    cd pixelfed
+    git clone https://github.com/eufelipemateus/pixelfed-brasil
+    cd pixelfed-brasil
     sudo chown -R www-data:www-data storage/ bootstrap/cache/
     ```
 

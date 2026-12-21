@@ -53,7 +53,7 @@ class PushGatewayRefresh extends Command
             }
             $this->error('Error, please ensure you have a valid API key.');
             $this->line(' ');
-            $this->line('For more info, visit https://docs.pixelfed.org/running-pixelfed/push-notifications.html');
+            $this->line('For more info, visit https://github.com/pixelfed/pixelfed');
             $this->line(' ');
 
             return;

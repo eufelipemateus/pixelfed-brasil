@@ -1,18 +1,10 @@
 const el = document.getElementById('app')
 
-function brasilAbout(): Record<string, string> | null {
-  try {
-    return el?.dataset.brasilAbout ? JSON.parse(el.dataset.brasilAbout) as Record<string, string> : null
-  } catch {
-    return null
-  }
-}
-
 export const appConfig = {
   base: el?.dataset.base || '/',
   name: el?.dataset.name || 'Pixelfed',
   domain: el?.dataset.domain || window.location.host,
-  brasilAbout: brasilAbout(),
+  brasilEnabled: el?.dataset.brasilEnabled === '1',
   onlineUsers: Number(el?.dataset.onlineUsers ?? 0) || 0,
   onlineEnabled: el?.dataset.onlineEnabled === '1',
   guest: el?.dataset.guest === '1',

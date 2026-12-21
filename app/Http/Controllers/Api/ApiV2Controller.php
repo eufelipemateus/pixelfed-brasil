@@ -70,12 +70,12 @@ class ApiV2Controller extends Controller
                     ->toArray() : [];
         });
 
-        $res = Cache::remember('api:v2:instance-data-response-v2', 1800, function () use ($contact, $rules) {
+        $res = Cache::remember('api:v2:instance-data-response-v3', 1800, function () use ($contact, $rules) {
             return [
                 'domain' => config('pixelfed.domain.app'),
                 'title' => config_cache('app.name'),
                 'version' => ' (compatible; Pixelfed '.config('pixelfed.version').')',
-                'source_url' => 'https://github.com/pixelfed/pixelfed',
+                'source_url' => 'https://github.com/eufelipemateus/pixelfed-brasil',
                 'description' => config_cache('app.short_description'),
                 'usage' => [
                     'users' => [

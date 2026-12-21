@@ -489,12 +489,6 @@ const routes: RouteRecordRaw[] = [
         ],
       },
       {
-        path: 'site/about',
-        name: 'about',
-        component: () => import('@/pages/site/about.vue'),
-        meta: { wide: true, guestStandalone: true, title: 'About' },
-      },
-      {
         path: 'site/terms',
         name: 'terms',
         component: () => import('@/pages/site/legal.vue'),

@@ -31,6 +31,7 @@ class DesactiveInactiveUserJob implements ShouldQueue
         //
         User::whereNull('status')
             ->whereNull('deleted_at')
+            ->where(fn ($query) => $query->where('is_admin', false)->orWhereNull('is_admin'))
             ->whereNull('last_active_at')
             ->whereNull('email_verified_at')
             ->where('created_at', '<', now()->subDays(60))
@@ -38,6 +39,10 @@ class DesactiveInactiveUserJob implements ShouldQueue
                 100,
                 function ($users) {
                     foreach ($users as $user) {
+                        if ($user->is_admin) {
+                            continue;
+                        }
+
                         info('Disactive inactive user '.$user->username);
                         $profile = $user->profile;
                         $user->status = StatusEnums::DISABLED;
@@ -61,12 +66,17 @@ class DesactiveInactiveUserJob implements ShouldQueue
 
         User::whereNull('status')
             ->whereNull('deleted_at')
+            ->where(fn ($query) => $query->where('is_admin', false)->orWhereNull('is_admin'))
             ->whereNotNull('last_active_at')
             ->where('last_active_at', '<', now()->subDays(180))
             ->chunk(
                 100,
                 function ($users) {
                     foreach ($users as $user) {
+                        if ($user->is_admin) {
+                            continue;
+                        }
+
                         info('Disactive inactive user '.$user->username);
                         $profile = $user->profile;
                         $user->status = StatusEnums::DISABLED;

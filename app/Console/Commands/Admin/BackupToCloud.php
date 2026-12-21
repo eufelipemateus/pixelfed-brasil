@@ -51,7 +51,7 @@ final class BackupToCloud extends Command
             empty(config('filesystems.disks.backup.bucket'))
         ) {
             $this->error('Backup disk not configured.');
-            $this->error('See https://docs.pixelfed.org/technical-documentation/env.html#filesystem for more information.');
+            $this->error('See https://github.com/eufelipemateus/pixelfed-brasil for configuration information.');
 
             return Command::FAILURE;
         }
