@@ -11,7 +11,7 @@ import SettingsTranslation from '@/components/admin/SettingsTranslation.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useSaveSettings, useSettings, useTestEmail } from '@/composables/useAdminServer'
 import { appConfig } from '@/lib/config'
-import { getErrorMessage } from '@/lib/http'
+import { getErrorMessage, getJson, putJson } from '@/lib/http'
 import type {
   AdminSettings,
   CaptchaDriver,
@@ -38,9 +38,11 @@ const SECTIONS: { key: SettingsSection; label: string }[] = [
   { key: 'advanced', label: 'Advanced' },
 ]
 
-const MODES: { key: RegistrationModeSetting; label: string; hint: string }[] = [
+type SelectableMode = RegistrationModeSetting | 'payment'
+const MODES: { key: SelectableMode; label: string; hint: string }[] = [
   { key: 'open', label: 'Open', hint: 'Anyone can create an account.' },
   { key: 'approval', label: 'With approval', hint: 'New accounts wait in Onboarding until staff approve them.' },
+  { key: 'payment', label: 'Pagamento', hint: 'A conta é ativada automaticamente após a confirmação do pagamento.' },
   { key: 'closed', label: 'Closed', hint: 'Nobody can sign up. Invites still work.' },
 ]
 
@@ -84,6 +86,10 @@ const testEmail = useTestEmail()
 
 const form = ref<Form | null>(null)
 const base = ref<Form | null>(null)
+const selectedMode = ref<SelectableMode>('closed')
+const savedMode = ref<SelectableMode>('closed')
+const modeLoaded = ref(false)
+const modePending = ref(false)
 const active = ref<SettingsSection>('general')
 const saveError = ref('')
 const notice = ref('')
@@ -149,7 +155,7 @@ const changes = computed<SettingsUpdate>(() => {
   return out
 })
 
-const dirty = computed(() => Object.keys(changes.value).length > 0)
+const dirty = computed(() => Object.keys(changes.value).length > 0 || (modeLoaded.value && selectedMode.value !== savedMode.value))
 
 function inRange(value: number, min: number, max: number): boolean {
   return Number.isInteger(value) && value >= min && value <= max
@@ -298,19 +304,48 @@ function discard() {
     form.value = pick(data.value)
     base.value = pick(data.value)
     saveError.value = ''
+    selectedMode.value = savedMode.value
+  }
+}
+
+async function saveRegistrationMode() {
+  modePending.value = true
+  try {
+    const result = await putJson<{ mode: SelectableMode }>('/api/v1.2/admin/payment-registration/mode', { mode: selectedMode.value })
+    selectedMode.value = result.mode
+    savedMode.value = result.mode
+    const legacyMode = result.mode === 'payment' ? 'closed' : result.mode
+    if (form.value && base.value) {
+      form.value.registration.mode = legacyMode
+      base.value.registration.mode = legacyMode
+    }
+    showNotice('Registration mode saved.')
+  } catch (error) {
+    saveError.value = getErrorMessage(error, 'The registration mode could not be saved.')
+  } finally {
+    modePending.value = false
   }
 }
 
 function submit() {
-  if (!dirty.value || problems.value.length || save.isPending.value) {
+  if (!dirty.value || !modeLoaded.value || problems.value.length || save.isPending.value || modePending.value) {
     return
   }
   saveError.value = ''
-  save.mutate(changes.value, {
-    onSuccess: (result) => {
+  const update = changes.value
+  if (!Object.keys(update).length) {
+    void saveRegistrationMode()
+    return
+  }
+  save.mutate(update, {
+    onSuccess: async (result) => {
       form.value = pick(result)
       base.value = pick(result)
-      showNotice(result.changed ? 'Settings saved.' : 'Nothing changed.')
+      if (selectedMode.value !== savedMode.value || update.registration) {
+        await saveRegistrationMode()
+      } else {
+        showNotice(result.changed ? 'Settings saved.' : 'Nothing changed.')
+      }
     },
     onError: (error) => {
       saveError.value = getErrorMessage(error, 'The settings could not be saved.')
@@ -401,6 +436,15 @@ onBeforeRouteLeave((to) => {
 })
 
 onMounted(() => {
+  getJson<{ mode: SelectableMode }>('/api/v1.2/admin/payment-registration/mode')
+    .then((result) => {
+      selectedMode.value = result.mode
+      savedMode.value = result.mode
+      modeLoaded.value = true
+    })
+    .catch((error) => {
+      saveError.value = getErrorMessage(error, 'The registration mode could not be loaded.')
+    })
   window.addEventListener('beforeunload', beforeUnload)
   observer = new IntersectionObserver(
     (entries) => {
@@ -433,16 +477,16 @@ onBeforeUnmount(() => {
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <span v-if="dirty" class="text-small text-mute">Unsaved changes</span>
-        <button type="button" :class="secondaryButton" :disabled="!dirty || save.isPending.value" @click="discard">
+        <button type="button" :class="secondaryButton" :disabled="!dirty || save.isPending.value || modePending" @click="discard">
           Discard
         </button>
         <button
           type="button"
           :class="primaryButton"
-          :disabled="!dirty || problems.length > 0 || save.isPending.value"
+          :disabled="!dirty || !modeLoaded || problems.length > 0 || save.isPending.value || modePending"
           @click="submit"
         >
-          {{ save.isPending.value ? 'Saving' : 'Save changes' }}
+          {{ save.isPending.value || modePending ? 'Saving' : 'Save changes' }}
         </button>
       </div>
       <p v-if="saveError" class="basis-full rounded-[18px] bg-tile px-4 py-3 text-body text-like" role="alert">
@@ -657,15 +701,16 @@ onBeforeUnmount(() => {
                 :key="mode.key"
                 type="button"
                 role="radio"
-                :aria-checked="form.registration.mode === mode.key"
+                :aria-checked="selectedMode === mode.key"
                 class="h-10 rounded-full px-4 text-small font-semibold"
-                :class="form.registration.mode === mode.key ? 'bg-ink text-bg' : 'text-ink-soft hover:bg-tile'"
-                @click="form.registration.mode = mode.key"
+                :class="selectedMode === mode.key ? 'bg-ink text-bg' : 'text-ink-soft hover:bg-tile'"
+                :disabled="!modeLoaded || modePending"
+                @click="selectedMode = mode.key"
               >
                 {{ mode.label }}
               </button>
             </div>
-            <span class="text-small text-mute">{{ MODES.find((m) => m.key === form?.registration.mode)?.hint }}</span>
+            <span class="text-small text-mute">{{ MODES.find((m) => m.key === selectedMode)?.hint }}</span>
           </div>
           <div class="flex flex-col">
             <AdminSwitchRow
@@ -1350,10 +1395,10 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="h-10 rounded-full bg-bg px-4 text-small font-semibold text-ink disabled:opacity-40"
-        :disabled="problems.length > 0 || save.isPending.value"
+        :disabled="!modeLoaded || problems.length > 0 || save.isPending.value || modePending"
         @click="submit"
       >
-        {{ save.isPending.value ? 'Saving' : 'Save' }}
+        {{ save.isPending.value || modePending ? 'Saving' : 'Save' }}
       </button>
     </div>
 

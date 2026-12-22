@@ -177,6 +177,7 @@ class ConfigCacheService
                     'autospam.nlp.enabled',
 
                     'instance.curated_registration.enabled',
+                    'felipemateus.payment_registration.mode',
 
                     'federation.migration',
 

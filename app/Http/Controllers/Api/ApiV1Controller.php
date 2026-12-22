@@ -2260,7 +2260,8 @@ class ApiV1Controller extends Controller
                 'stats' => $stats,
                 'thumbnail' => config_cache('app.banner_image') ?? url(Storage::url('public/headers/default.jpg')),
                 'languages' => [config('app.locale')],
-                'registrations' => (bool) config_cache('pixelfed.open_registration'),
+                'registrations' => (bool) config_cache('pixelfed.open_registration')
+                    || config_cache('felipemateus.payment_registration.mode') === 'payment',
                 'approval_required' => (bool) config_cache('instance.curated_registration.enabled'),
                 'contact_account' => $contact,
                 'rules' => $rules,

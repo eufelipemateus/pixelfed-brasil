@@ -130,6 +130,14 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::get('auth/sign_up/confirmed', [CuratedRegisterController::class, 'emailConfirmed']);
     Route::get('auth/sign_up/resend-confirmation', [CuratedRegisterController::class, 'resendConfirmation']);
     Route::post('auth/sign_up/resend-confirmation', [CuratedRegisterController::class, 'resendConfirmationProcess']);
+
+    // Extension points for pixelfed-lib. No payment registration logic lives here.
+    Route::get('auth/payment-onboard', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard');
+    Route::post('auth/payment-onboard', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.proceed');
+    Route::get('auth/payment-onboard/confirm', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.confirm');
+    Route::get('auth/payment-onboard/checkout', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.checkout');
+    Route::get('auth/payment-onboard/status', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.status');
+    Route::get('auth/payment-onboard/review', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.review');
     Route::get('auth/forgot/email', [UserEmailForgotController::class, 'index'])->name('email.forgot');
     Route::post('auth/forgot/email', [UserEmailForgotController::class, 'store'])->middleware('throttle:10,900,forgotEmail');
 

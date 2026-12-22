@@ -5,7 +5,9 @@
         config_cache('pixelfed.open_registration') || config('remote-auth.mastodon.ignore_closed_state')
     );
     $oidc = (bool) config('remote-auth.oidc.enabled');
-    $canRegister = (bool) config_cache('pixelfed.open_registration') || (bool) config_cache('instance.curated_registration.enabled');
+    $canRegister = (bool) config_cache('pixelfed.open_registration')
+        || (bool) config_cache('instance.curated_registration.enabled')
+        || config_cache('felipemateus.payment_registration.mode') === 'payment';
     $backup = ($mode ?? 'totp') === 'backup';
     $showChange = ($changeEmail ?? false) || $errors->has('email');
     $adding = $adding ?? false;
