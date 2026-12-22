@@ -2,7 +2,7 @@
     $siteName = config('app.name', 'Pixelfed');
 @endphp
 <!doctype html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="@yield('lang', str_replace('_', '-', app()->getLocale()))">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -121,6 +121,7 @@
             main { padding: 0; border: 0; background: transparent; }
         }
     </style>
+    @yield('head')
 </head>
 <body>
     <a href="/" class="brand">
@@ -129,6 +130,7 @@
     </a>
 
     <main>
+        @yield('illustration')
         @hasSection('code')
             <p class="code">@yield('code')</p>
         @endif
@@ -147,8 +149,10 @@
         @yield('details')
     </main>
 
-    <footer>
-        <a href="/site/about">{{ __('About') }}</a> &middot; <a href="/site/help">{{ __('Help') }}</a>
-    </footer>
+    @unless (View::hasSection('hide-footer'))
+        <footer>
+            <a href="/site/about">{{ __('About') }}</a> &middot; <a href="/site/help">{{ __('Help') }}</a>
+        </footer>
+    @endunless
 </body>
 </html>
