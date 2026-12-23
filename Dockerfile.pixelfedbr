@@ -98,6 +98,7 @@ RUN mkdir -p \
     && chmod -R ug+rwx /app/storage /app/bootstrap/cache \
     && touch /app/.env \
     && php artisan package:discover --ansi \
+    && php artisan octane:frankenphp --help > /dev/null \
     && php -r '\
         require "vendor/autoload.php"; \
         $im = Jcupitt\Vips\Image::black(16, 16); \

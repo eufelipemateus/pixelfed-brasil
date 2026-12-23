@@ -23,6 +23,7 @@
         "laravel-notification-channels/webpush": "^13.0",
         "laravel/framework": "^13.48",
         "laravel/horizon": "^5.52",
+        "laravel/octane": "^2.28",
         "laravel/passport": "^13.14.0",
         "laravel/pulse": "^1.12",
         "laravel/sanctum": "^4.5",
