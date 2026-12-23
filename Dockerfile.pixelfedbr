@@ -72,14 +72,11 @@ RUN composer install \
 FROM node:24-bookworm-slim AS assets
 
 WORKDIR /app
-COPY package.json package-lock.json .npmrc ./
-RUN npm ci
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json tsconfig.node.json tsconfig.worker.json vite.config.ts vitest.config.ts ./
 COPY resources ./resources
-COPY public ./public
-COPY artisan ./artisan
-COPY webpack.mix.js ./
-RUN rm -f public/mix-manifest.json \
-    && npm run production
+RUN npm run build
 
 FROM php-runtime AS production
 
@@ -88,7 +85,7 @@ ENV PIXELFED_VERSION=${APP_VERSION}
 
 COPY --chown=www-data:www-data . /app
 COPY --from=vendor /app/vendor /app/vendor
-COPY --from=assets --chown=www-data:www-data /app/public /app/public
+COPY --from=assets --chown=www-data:www-data /app/public/build /app/public/build
 
 RUN mkdir -p \
         /app/storage/app \
