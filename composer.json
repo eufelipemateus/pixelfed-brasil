@@ -16,7 +16,6 @@
         "ext-redis": "*",
         "bacon/bacon-qr-code": "^3.1",
         "brick/math": "^1.0",
-        "felipemateus/laravel-analytics": "^1.0",
         "guzzlehttp/guzzle": "^8.8",
         "intervention/image-driver-vips": "^4.2",
         "intervention/image-laravel": "^4.1",
