@@ -4,7 +4,7 @@ FROM dunglas/frankenphp:1-php8.5 AS php-runtime
 
 WORKDIR /app
 
-# The base image's installer misaligns the new phpredis 6.4 prompts.
+# Pin phpredis below 6.4: its new phpser prompt is misaligned by PECL on CI.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
@@ -39,7 +39,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         pcntl \
         pdo_mysql \
         pdo_pgsql \
-        redis \
+        redis-6.3.0 \
         xml \
         zip \
         ffi \
