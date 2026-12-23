@@ -109,7 +109,9 @@ RUN mkdir -p \
         echo "php-vips FFI OK: libvips " . Jcupitt\Vips\Config::version() . "\n"; \
     ' \
     && rm /app/.env
-
+RUN mkdir -p /config/caddy /data/caddy/locks \
+    && chown -R www-data:www-data /config /data \
+    && chmod -R ug+rwX /config /data
 USER www-data
 
 ENTRYPOINT ["/usr/local/bin/entrypoint"]
