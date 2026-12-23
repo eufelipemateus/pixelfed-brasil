@@ -65,26 +65,32 @@ it('does not archive replies, shares or other people\'s posts', function () {
     expect($reply->fresh()->scope)->toBe('public');
 });
 
-it('lists only your archived posts, newest first, with a next link', function () {
+it('lists only your archived posts by descending ID, with a next link', function () {
     $user = archiveSpecUser();
     $other = archiveSpecUser();
     Passport::actingAs($user, ['read', 'write']);
 
-    $posts = collect(range(1, 3))->map(fn () => archiveSpecPost($user));
+    $lowestId = '1041464442351915011';
+    $middleId = '1041464442351915013';
+    $highestId = '1041464442353942532';
+
+    // Snowflake IDs generated in one millisecond need not follow creation order.
+    $posts = collect([$lowestId, $highestId, $middleId])
+        ->map(fn (string $id) => archiveSpecPost($user, 'public', ['id' => $id]));
     $posts->each(fn (Status $post) => $this->postJson("/api/v1.2/statuses/{$post->id}/archive")->assertOk());
     archiveSpecPost($user);
     archiveSpecPost($other, 'archived');
 
     $res = $this->getJson('/api/v1.2/archives?limit=2')->assertOk();
 
-    expect(collect($res->json())->pluck('id')->all())->toBe([(string) $posts[2]->id, (string) $posts[1]->id]);
+    expect(collect($res->json())->pluck('id')->all())->toBe([$highestId, $middleId]);
     expect($res->json('0.visibility'))->toBe('archived');
     expect($res->json('0.archived_at'))->not->toBeNull();
-    expect($res->headers->get('Link'))->toContain('max_id='.$posts[1]->id);
+    expect($res->headers->get('Link'))->toContain('max_id='.$middleId);
 
-    $rest = $this->getJson('/api/v1.2/archives?limit=2&max_id='.$posts[1]->id)->assertOk();
+    $rest = $this->getJson('/api/v1.2/archives?limit=2&max_id='.$middleId)->assertOk();
 
-    expect(collect($rest->json())->pluck('id')->all())->toBe([(string) $posts[0]->id]);
+    expect(collect($rest->json())->pluck('id')->all())->toBe([$lowestId]);
     expect($rest->headers->get('Link'))->toBeNull();
 });
 
