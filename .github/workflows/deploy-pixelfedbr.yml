@@ -72,6 +72,6 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             set -eu
-            sudo bash "/usr/bin/deploy.sh" \
+            sudo -n "/usr/bin/deploy.sh" \
               --sha "${{ github.sha }}" \
-              --registry-image "${{ env.REGISTRY_IMAGE }}"
+              --registry-image "${{ env.REGISTRY_IMAGE }}" 
