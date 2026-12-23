@@ -292,7 +292,17 @@ verify_service_images() {
 }
 
 validate_services() {
-  wait_for_health application app_healthy
+  if ! wait_for_health application app_healthy; then
+    docker inspect pixelfed-app \
+      --format 'application state={{.State.Status}} running={{.State.Running}} restarting={{.State.Restarting}} exit={{.State.ExitCode}} restarts={{.RestartCount}} error={{.State.Error}}' \
+      >&2 || true
+    docker exec pixelfed-app sh -lc \
+      'curl -sS -o /dev/null -w "application health HTTP %{http_code}\n" --max-time 5 http://127.0.0.1:8080/up' \
+      >&2 || true
+    docker logs --tail 100 pixelfed-app >&2 || true
+    return 1
+  fi
+
   wait_for_health Horizon worker_healthy
 
   if ! wait_for_health scheduler scheduler_healthy; then
