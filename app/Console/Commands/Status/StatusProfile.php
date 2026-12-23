@@ -205,7 +205,7 @@ class StatusProfile extends Command
             ['username', $this->format($user->username)],
             ['email', $this->format($user->email)],
             ['is_admin', $this->format($user->getAttributes()['is_admin'] ?? null)],
-            ['status', $this->format($user->status)],
+            ['status', $this->format($user->status?->value())],
             ['email_verified_at', $this->format($user->email_verified_at)],
             ['2fa_enabled', $this->format($user->getAttributes()['2fa_enabled'] ?? null)],
             ['deleted_at', $this->format($user->deleted_at)],

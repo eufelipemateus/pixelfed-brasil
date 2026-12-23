@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\StatusEnums;
 use App\Jobs\IpDataPipeline\ImportIpDataset;
 use App\Models\IpDataset;
 use App\Models\User;
@@ -189,6 +190,9 @@ it('shows the signup network and same ip accounts on the user page', function ()
     ipdAdminData();
     $user = User::factory()->create(['username' => 'seoboost', 'app_register_ip' => '203.0.113.42']);
     User::factory()->create(['username' => 'bestcasino', 'app_register_ip' => '203.0.113.42']);
+    User::factory()->create(['username' => 'deletedcasino', 'app_register_ip' => '203.0.113.42', 'status' => StatusEnums::DELETE_QUEUE]);
+    User::factory()->create(['username' => 'disabledcasino', 'app_register_ip' => '203.0.113.42', 'status' => StatusEnums::DISABLED]);
+    User::factory()->create(['username' => 'pendingcasino', 'app_register_ip' => '203.0.113.42', 'delete_after' => now()->addDay()]);
 
     $this->actingAs(ipdAdmin())
         ->get('/i/admin/users/show/'.$user->id)
@@ -198,7 +202,14 @@ it('shows the signup network and same ip accounts on the user page', function ()
         ->assertSee('Block AS14061')
         ->assertSee('Block 203.0.112.0/20')
         ->assertSee('Same signup IP')
-        ->assertSee('bestcasino');
+        ->assertSee('bestcasino')
+        ->assertSee('deletedcasino')
+        ->assertSee('disabledcasino')
+        ->assertSee('pendingcasino')
+        ->assertSee('<span class="badge badge-danger">Deleted</span>', false)
+        ->assertSee('<span class="badge badge-warning">Disabled</span>', false)
+        ->assertSee('<span class="badge badge-warning">Pending delete</span>', false)
+        ->assertSee('<span class="badge badge-secondary">Active</span>', false);
 });
 
 it('adds signup networks to the dashboard accounts api', function () {

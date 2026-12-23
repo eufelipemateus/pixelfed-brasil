@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\StatusEnums;
 use App\Http\Controllers\Controller;
 use App\Jobs\DeletePipeline\DeleteAccountPipeline;
 use App\Models\OauthClient;
@@ -95,7 +96,7 @@ class ApiV2Dot1Controller extends Controller
         abort_if(! config('pixelfed.account_deletion'), 403);
         abort_if($user->is_admin, 403);
         $profile = $user->profile;
-        abort_if($profile->status != null, 400);
+        abort_if(! StatusEnums::isActive($profile->status), 400);
 
         $ts = now()->addMonth();
         $user->email = $user->id;

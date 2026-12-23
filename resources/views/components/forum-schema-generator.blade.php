@@ -42,5 +42,5 @@
                 ]
             ],
             "comment" => $comments ?? null,
-        ], JSON_PRETTY_PRINT) !!}
+        ], JSON_PRETTY_PRINT | JSON_HEX_TAG) !!}
 </script>

@@ -207,7 +207,7 @@ class RegistrationBlocksCommand extends Command
                             $user->username,
                             $user->email,
                             (string) $user->app_register_ip,
-                            (string) ($user->status ?? 'active'),
+                            $user->status?->value() ?? 'active',
                             $user->created_at?->toDateString(),
                             "#{$rule['id']} {$rule['type']} {$rule['pattern']}",
                         ];
