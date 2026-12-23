@@ -26,8 +26,30 @@ bootstrap_infisical() {
     fi
 
     if [ -z "${INFISICAL_TOKEN:-}" ]; then
-        echo "INFISICAL_TOKEN nao definido para o servico" >&2
-        exit 1
+        if [ -z "${INFISICAL_CLIENT_ID:-}" ] || [ -z "${INFISICAL_CLIENT_SECRET:-}" ]; then
+            echo "INFISICAL_CLIENT_ID/INFISICAL_CLIENT_SECRET nao definidos para o servico" >&2
+            exit 1
+        fi
+
+        echo "Autenticando no Infisical..."
+        if [ -n "${INFISICAL_API_URL:-}" ]; then
+            INFISICAL_TOKEN="$(infisical login \
+                --method=universal-auth \
+                --client-id "${INFISICAL_CLIENT_ID}" \
+                --client-secret "${INFISICAL_CLIENT_SECRET}" \
+                --domain "${INFISICAL_API_URL}" \
+                --plain \
+                --silent)"
+        else
+            INFISICAL_TOKEN="$(infisical login \
+                --method=universal-auth \
+                --client-id "${INFISICAL_CLIENT_ID}" \
+                --client-secret "${INFISICAL_CLIENT_SECRET}" \
+                --plain \
+                --silent)"
+        fi
+
+        export INFISICAL_TOKEN
     fi
 
     if [ -z "${INFISICAL_PROJECT_ID:-}" ]; then

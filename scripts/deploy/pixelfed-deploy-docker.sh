@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-DEPLOY_SCRIPT_VERSION="2026-12-23.1"
+DEPLOY_SCRIPT_VERSION="2026-12-23.2"
 echo "Pixelfed deploy script version: $DEPLOY_SCRIPT_VERSION"
 
 DEPLOY_LOCK="${DEPLOY_LOCK:-/var/lock/pixelfed-deploy.lock}"
@@ -60,7 +60,7 @@ NEW_IMAGE="$REGISTRY_IMAGE:sha-$SHA"
 PREVIOUS_IMAGE=""
 REPLACEMENT_STARTED=false
 
-for command_name in infisical docker flock; do
+for command_name in docker flock; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "$command_name command not found" >&2
     exit 1
@@ -78,14 +78,8 @@ fi
 
 required=(
   INFISICAL_PROJECT_ID
-  INFISICAL_APP_CLIENT_ID
-  INFISICAL_APP_CLIENT_SECRET
-  INFISICAL_HORIZON_CLIENT_ID
-  INFISICAL_HORIZON_CLIENT_SECRET
-  INFISICAL_SCHEDULER_CLIENT_ID
-  INFISICAL_SCHEDULER_CLIENT_SECRET
-  INFISICAL_RUNTIME_CLIENT_ID
-  INFISICAL_RUNTIME_CLIENT_SECRET
+  INFISICAL_CLIENT_ID
+  INFISICAL_CLIENT_SECRET
   REGISTRY_USERNAME
   REGISTRY_PASSWORD
 )
@@ -101,32 +95,6 @@ done
   echo "Log directory does not exist: $HOST_LOG_DIR" >&2
   exit 1
 }
-
-login_identity() {
-  infisical login \
-    --method=universal-auth \
-    --client-id="$1" \
-    --client-secret="$2" \
-    --domain "$INFISICAL_API_URL" \
-    --plain \
-    --silent
-}
-
-export INFISICAL_TOKEN_APP="$(
-  login_identity "$INFISICAL_APP_CLIENT_ID" "$INFISICAL_APP_CLIENT_SECRET"
-)"
-
-export INFISICAL_TOKEN_HORIZON="$(
-  login_identity "$INFISICAL_HORIZON_CLIENT_ID" "$INFISICAL_HORIZON_CLIENT_SECRET"
-)"
-
-export INFISICAL_TOKEN_SCHEDULER="$(
-  login_identity "$INFISICAL_SCHEDULER_CLIENT_ID" "$INFISICAL_SCHEDULER_CLIENT_SECRET"
-)"
-
-export INFISICAL_TOKEN_RUNTIME="$(
-  login_identity "$INFISICAL_RUNTIME_CLIENT_ID" "$INFISICAL_RUNTIME_CLIENT_SECRET"
-)"
 
 printf '%s' "$REGISTRY_PASSWORD" |
   docker login "${REGISTRY_IMAGE%%/*}" \
@@ -186,6 +154,8 @@ common_env=(
   -e INFISICAL_PROJECT_ID="$INFISICAL_PROJECT_ID"
   -e INFISICAL_ENV="$INFISICAL_ENV"
   -e INFISICAL_API_URL="$INFISICAL_API_URL"
+  -e INFISICAL_CLIENT_ID="$INFISICAL_CLIENT_ID"
+  -e INFISICAL_CLIENT_SECRET="$INFISICAL_CLIENT_SECRET"
 )
 
 runtime() {
@@ -193,7 +163,6 @@ runtime() {
     --network "$PIXELFED_NETWORK" \
     -v "$HOST_LOG_DIR:/app/storage/logs" \
     "${common_env[@]}" \
-    -e INFISICAL_TOKEN="$INFISICAL_TOKEN_RUNTIME" \
     -e RUN_MIGRATIONS=false \
     "$NEW_IMAGE" \
     "$@"
@@ -275,7 +244,6 @@ start_services() {
     -p "${APP_HTTP_PORT}:8080" \
     -v "$HOST_LOG_DIR:/app/storage/logs" \
     "${common_env[@]}" \
-    -e INFISICAL_TOKEN="$INFISICAL_TOKEN_APP" \
     "$image" \
     app
 
@@ -285,7 +253,6 @@ start_services() {
     --network "$PIXELFED_NETWORK" \
     -v "$HOST_LOG_DIR:/app/storage/logs" \
     "${common_env[@]}" \
-    -e INFISICAL_TOKEN="$INFISICAL_TOKEN_HORIZON" \
     "$image" \
     worker
 
@@ -295,7 +262,6 @@ start_services() {
     --network "$PIXELFED_NETWORK" \
     -v "$HOST_LOG_DIR:/app/storage/logs" \
     "${common_env[@]}" \
-    -e INFISICAL_TOKEN="$INFISICAL_TOKEN_SCHEDULER" \
     "$image" \
     scheduler
 }
