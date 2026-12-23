@@ -1,0 +1,41 @@
+# Folders
+.git/
+## local storage of media excluided from image
+!storage/app/public/m/
+storage/app/public/m/*
+storage/app/public/
+storage/app/story_archives/
+storage/*.key
+storage/logs/*
+storage/framework/*
+# Laravel
+!bootstrap/cache/
+bootstrap/cache/*
+tests/
+# Docker
+mysql-9-data/
+mariadb-11-data/
+redis-data/
+# Packages
+node_modules/
+vendor/
+.ddev/
+#Files
+.gitignore
+.env
+.env.*
+.env.example
+.env.docker.example
+.env.pixelfedbr.docker.example
+docker-compose.yml
+Dockerfile
+Dockerfile.pixelfedbr
+Dockerfile.pixelfedbr.dockerignore
+PIXELFED_DOCKER_SETUP.md
+README.md
+.editorconfig
+.phpunit.result.cache
+# Psalm reports and cache
+storage/psalm-reports
+psalm.sarif.json
+.psalm-cache

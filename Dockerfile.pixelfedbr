@@ -1,0 +1,110 @@
+# Pixelfed application image. Runtime secrets are injected by the entrypoint
+# from Infisical; no application .env is copied into this image.
+FROM dunglas/frankenphp:1-php8.5 AS php-runtime
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    ffmpeg \
+    git \
+    gnupg \
+    libheif1 \
+    libicu-dev \
+    libjxl0.11 \
+    libpq-dev \
+    libvips42t64 \
+    libzip-dev \
+    unzip \
+    && curl -fsSL https://artifacts-cli.infisical.com/setup.deb.sh -o /tmp/infisical-setup.sh \
+    && bash /tmp/infisical-setup.sh \
+    && rm /tmp/infisical-setup.sh \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends infisical \
+    && infisical --version \
+    && install-php-extensions \
+        bcmath \
+        exif \
+        gd \
+        imagick \
+        intl \
+        mbstring \
+        pcntl \
+        pdo_mysql \
+        pdo_pgsql \
+        redis \
+        xml \
+        zip \
+        ffi \
+    && printf '%s\n' \
+        'ffi.enable=true' \
+        'upload_max_filesize=500M' \
+        'post_max_size=500M' \
+        > /usr/local/etc/php/conf.d/99-pixelfed.ini \
+    && php -r 'exit(function_exists("imagewebp") && function_exists("exif_read_data") && gd_info()["WebP Support"] ? 0 : 1);' \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY docker/pixelfed-entrypoint.sh /usr/local/bin/entrypoint
+RUN chmod +x /usr/local/bin/entrypoint
+
+FROM php-runtime AS vendor
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY composer.json composer.lock ./
+COPY database/factories ./database/factories
+
+RUN composer install \
+        --no-dev \
+        --no-interaction \
+        --no-scripts \
+        --no-progress \
+        --prefer-dist \
+        --optimize-autoloader \
+    && rm -rf /root/.composer
+
+FROM node:24-bookworm-slim AS assets
+
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+COPY resources ./resources
+COPY public ./public
+COPY webpack.mix.js ./
+RUN npm run production
+
+FROM php-runtime AS production
+
+ARG APP_VERSION=dev
+ENV PIXELFED_VERSION=${APP_VERSION}
+
+COPY --chown=www-data:www-data . /app
+COPY --from=vendor /app/vendor /app/vendor
+COPY --from=assets --chown=www-data:www-data /app/public /app/public
+
+RUN mkdir -p \
+        /app/storage/app \
+        /app/storage/framework/cache \
+        /app/storage/framework/sessions \
+        /app/storage/framework/views \
+        /app/storage/logs \
+        /app/bootstrap/cache \
+    && chown -R www-data:www-data /app/storage /app/bootstrap/cache \
+    && chmod -R ug+rwx /app/storage /app/bootstrap/cache \
+    && touch /app/.env \
+    && php artisan package:discover --ansi \
+    && php -r '\
+        require "vendor/autoload.php"; \
+        $im = Jcupitt\Vips\Image::black(16, 16); \
+        $im->writeToBuffer(".avif"); \
+        $im->writeToBuffer(".jxl"); \
+        echo "php-vips FFI OK: libvips " . Jcupitt\Vips\Config::version() . "\n"; \
+    ' \
+    && rm /app/.env
+
+USER www-data
+
+ENTRYPOINT ["/usr/local/bin/entrypoint"]
+CMD ["app"]
+
+EXPOSE 8080
