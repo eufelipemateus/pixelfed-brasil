@@ -84,7 +84,17 @@ jobs:
           "
           chmod 600 storage/oauth-private.key
           chmod 660 storage/oauth-public.key
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
 
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+          
       - name: Run tests
         run: vendor/bin/pest --compact --parallel
         env:

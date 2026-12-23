@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Cache;
 use League\Fractal;
 use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use League\Fractal\Serializer\ArraySerializer;
-
+use App\Services\InstanceService;
 class PublicApiController extends Controller
 {
     protected $fractal;
