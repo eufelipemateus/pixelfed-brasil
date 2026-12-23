@@ -54,6 +54,8 @@ DEPLOY_STATE_DIR="${DEPLOY_STATE_DIR:-/var/lib/pixelfed-deploy}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
 PIXELFED_NETWORK="${PIXELFED_NETWORK:-pixelfed-network}"
 HOST_LOG_DIR="${HOST_LOG_DIR:-/var/lib/pixelfed/logs}"
+HOST_LOG_UID="${HOST_LOG_UID:-33}"
+HOST_LOG_GID="${HOST_LOG_GID:-33}"
 APP_HTTP_PORT="${APP_HTTP_PORT:-8080}"
 
 NEW_IMAGE="$REGISTRY_IMAGE:sha-$SHA"
@@ -95,6 +97,9 @@ done
   echo "Log directory does not exist: $HOST_LOG_DIR" >&2
   exit 1
 }
+
+chown -R "$HOST_LOG_UID:$HOST_LOG_GID" "$HOST_LOG_DIR"
+chmod 0775 "$HOST_LOG_DIR"
 
 printf '%s' "$REGISTRY_PASSWORD" |
   docker login "${REGISTRY_IMAGE%%/*}" \
@@ -241,7 +246,7 @@ start_services() {
     --name pixelfed-app \
     --restart unless-stopped \
     --network "$PIXELFED_NETWORK" \
-    -p "${APP_HTTP_PORT}:8080" \
+    -p "127.0.0.1:${APP_HTTP_PORT}:8080" \
     -v "$HOST_LOG_DIR:/app/storage/logs" \
     "${common_env[@]}" \
     "$image" \
