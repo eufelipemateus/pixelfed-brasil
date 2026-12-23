@@ -72,6 +72,6 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             set -eu
-            sudo bash "/usr/bin/pixelfed-deploy-docker.sh" \
+            sudo bash "/usr/bin/deploy.sh" \
               --sha "${{ github.sha }}" \
               --registry-image "${{ env.REGISTRY_IMAGE }}"
