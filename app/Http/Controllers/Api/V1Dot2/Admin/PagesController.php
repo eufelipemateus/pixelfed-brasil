@@ -41,7 +41,7 @@ class PagesController extends AdminApiController
         abort_if(trim(strip_tags($content)) === '', 422, 'The page is empty. Write something, or use the default instead.');
 
         $meta = SitePageService::PAGES[$key];
-        $page = Page::query()->firstOrNew(['slug' => $meta['slug']]);
+        $page = SitePageService::find($key) ?? new Page(['slug' => $meta['slug']]);
         $created = ! $page->exists;
         $page->title = filled($data['title'] ?? null) ? trim(strip_tags((string) $data['title'])) : null;
         $page->content = $content;
@@ -64,7 +64,7 @@ class PagesController extends AdminApiController
 
         abort_unless(in_array($key, self::ORDER, true), 404);
 
-        $deleted = Page::query()->where('slug', SitePageService::PAGES[$key]['slug'])->delete();
+        $deleted = Page::query()->whereIn('slug', SitePageService::slugs($key))->delete();
 
         $this->changed($key);
 
@@ -80,11 +80,8 @@ class PagesController extends AdminApiController
         Cache::forget(SitePageService::PAGES[$key]['cache']);
 
         if ($key === 'legal-notice') {
-            $live = Page::query()
-                ->where('slug', SitePageService::PAGES[$key]['slug'])
-                ->where('active', true)
-                ->whereNotNull('content')
-                ->exists();
+            $page = SitePageService::find($key);
+            $live = $page && $page->active && filled($page->content);
 
             ConfigCacheService::put('instance.has_legal_notice', $live);
             Cache::forget(Config::CACHE_KEY);
@@ -97,7 +94,7 @@ class PagesController extends AdminApiController
     private function present(string $key): array
     {
         $meta = SitePageService::PAGES[$key];
-        $page = Page::query()->where('slug', $meta['slug'])->first();
+        $page = SitePageService::find($key);
         $custom = $page && filled($page->content);
         $default = $meta['default'] ? $this->defaultContent($meta['default']) : null;
 

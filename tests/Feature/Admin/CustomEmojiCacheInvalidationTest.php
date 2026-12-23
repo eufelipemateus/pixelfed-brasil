@@ -1,12 +1,12 @@
 <?php
 
-use App\Models\User;
-use Laravel\Passport\Passport;
 use App\Models\CustomEmoji;
+use App\Models\User;
 use App\Services\CustomEmojiService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 

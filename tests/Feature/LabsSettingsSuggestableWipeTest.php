@@ -1,7 +1,11 @@
 <?php
 
+use App\Models\Media;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -18,11 +22,11 @@ uses(LazilyRefreshDatabase::class);
 */
 
 beforeEach(function () {
-    config(['instance.landing.show_directory' => true]);
+    config(['instance.landing.layout' => 'gallery']);
     config(['instance.enable_cc' => false]);
 });
 
-it('does not clear is_suggestable when the labs form is saved', function () {
+it('does not clear is_suggestable when following the labs redirect and saving accessibility', function () {
     $user = User::factory()->create();
     $user->refresh();
 
@@ -33,14 +37,18 @@ it('does not clear is_suggestable when the labs form is saved', function () {
     expect((bool) $profile->fresh()->is_suggestable)->toBeTrue();
 
     $this->actingAs($user)
-        ->post('/settings/labs', [])
-        ->assertRedirect(route('settings.labs'));
+        ->get('/settings/labs')
+        ->assertRedirect('/settings');
+
+    Passport::actingAs($user, ['read', 'write']);
+    $this->putJson('/api/v1.2/settings/accessibility', ['reduce_motion' => true])
+        ->assertOk()->assertJsonPath('reduce_motion', true);
 
     expect((bool) $profile->fresh()->is_suggestable)
-        ->toBeTrue('saving Labs must not revert the Privacy directory opt-in');
+        ->toBeTrue('saving accessibility must not revert the Privacy directory opt-in');
 });
 
-it('keeps the profile in the guest landing-page directory after a labs save', function () {
+it('keeps the featured profile on the guest landing page after an accessibility save', function () {
     $user = User::factory()->create();
     $user->refresh();
 
@@ -49,15 +57,32 @@ it('keeps the profile in the guest landing-page directory after a labs save', fu
     $profile->is_suggestable = true;
     $profile->save();
 
-    $before = $this->getJson('/api/landing/v1/directory')->assertOk()->json('data');
-    $idsBefore = collect($before)->pluck('id')->map(fn ($id) => (string) $id)->all();
+    $status = Status::factory()->photo()->create(['profile_id' => $profile->id]);
+    Media::create([
+        'status_id' => $status->id,
+        'profile_id' => $profile->id,
+        'user_id' => $user->id,
+        'media_path' => 'public/m/_v2/'.$profile->id.'/'.$status->id.'.jpg',
+        'mime' => 'image/jpeg',
+        'order' => 1,
+    ]);
+    config(['instance.landing.featured_creators' => json_encode([$profile->id])]);
+
+    $before = $this->getJson('/api/v1.2/public/landing')->assertOk()->json('creators');
+    $idsBefore = collect($before)->pluck('account.id')->map(fn ($id) => (string) $id)->all();
     expect($idsBefore)->toContain((string) $profile->id);
 
-    $this->actingAs($user)
-        ->post('/settings/labs', [])
-        ->assertRedirect(route('settings.labs'));
+    Passport::actingAs($user, ['write']);
+    $this->putJson('/api/v1.2/settings/accessibility', ['reduce_motion' => true])
+        ->assertOk()->assertJsonPath('reduce_motion', true);
 
-    $after = $this->getJson('/api/landing/v1/directory')->assertOk()->json('data');
-    $idsAfter = collect($after)->pluck('id')->map(fn ($id) => (string) $id)->all();
+    expect((bool) $profile->fresh()->is_suggestable)->toBeTrue();
+    // Recompute the public listing so a warm response cannot mask a regression.
+    Cache::forget('pf:public:landing:creators:v2:1:'.md5((string) $profile->id));
+    auth('api')->forgetUser();
+    auth()->shouldUse('web');
+
+    $after = $this->getJson('/api/v1.2/public/landing')->assertOk()->json('creators');
+    $idsAfter = collect($after)->pluck('account.id')->map(fn ($id) => (string) $id)->all();
     expect($idsAfter)->toContain((string) $profile->id);
 });

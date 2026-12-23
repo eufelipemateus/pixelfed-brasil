@@ -28,6 +28,7 @@ use App\Http\Controllers\OAuth\ApiTokenController;
 use App\Http\Controllers\OAuth\OAuthClientController;
 use App\Http\Controllers\OAuth\OobAuthorizationController;
 use App\Http\Controllers\ParentalControlsController;
+use App\Http\Controllers\PaymentOnboardPlaceholderController;
 use App\Http\Controllers\PersonalAccessTokenController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PortfolioController;
@@ -132,12 +133,12 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::post('auth/sign_up/resend-confirmation', [CuratedRegisterController::class, 'resendConfirmationProcess']);
 
     // Extension points for pixelfed-lib. No payment registration logic lives here.
-    Route::get('auth/payment-onboard', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard');
-    Route::post('auth/payment-onboard', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.proceed');
-    Route::get('auth/payment-onboard/confirm', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.confirm');
-    Route::get('auth/payment-onboard/checkout', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.checkout');
-    Route::get('auth/payment-onboard/status', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.status');
-    Route::get('auth/payment-onboard/review', [\App\Http\Controllers\PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.review');
+    Route::get('auth/payment-onboard', [PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard');
+    Route::post('auth/payment-onboard', [PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.proceed');
+    Route::get('auth/payment-onboard/confirm', [PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.confirm');
+    Route::get('auth/payment-onboard/checkout', [PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.checkout');
+    Route::get('auth/payment-onboard/status', [PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.status');
+    Route::get('auth/payment-onboard/review', [PaymentOnboardPlaceholderController::class, 'unavailable'])->name('auth.payment-onboard.review');
     Route::get('auth/forgot/email', [UserEmailForgotController::class, 'index'])->name('email.forgot');
     Route::post('auth/forgot/email', [UserEmailForgotController::class, 'store'])->middleware('throttle:10,900,forgotEmail');
 
@@ -356,21 +357,22 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::get('terms', [SiteController::class, 'terms'])->name('site.terms');
     Route::get('privacy', [SiteController::class, 'privacy'])->name('site.privacy');
     Route::get('legal-notice', [SiteController::class, 'legalNotice'])->name('legal-notice');
+    Route::get('kb/community-guidelines', [SiteController::class, 'communityGuidelines']);
     Route::get('donate', [SiteController::class, 'donate'])->name('site.donate');
     Route::get('app', [SiteController::class, 'app'])->name('site.app');
 
     Route::prefix('site')->group(function () {
         Route::redirect('/', '/');
-        Route::get('about', [SiteController::class, 'about'])->name('site.about');
-        Route::get('donate', [SiteController::class, 'donate'])->name('site.donate');
-        Route::get('app', [SiteController::class, 'app'])->name('site.app');
-        Route::view('help', 'site.help')->name('site.help');
+        Route::get('about', [SiteController::class, 'about']);
+        Route::get('donate', [SiteController::class, 'donate']);
+        Route::get('app', [SiteController::class, 'app']);
+        Route::view('help', 'site.help');
         Route::redirect('developer-api', '/site/open-source')->name('site.developers');
         Route::view('fediverse', 'site.fediverse')->name('site.fediverse');
         Route::view('open-source', 'site.opensource')->name('site.opensource');
         Route::redirect('banned-instances', '/site/about')->name('site.bannedinstances');
-        Route::get('terms', [SiteController::class, 'terms'])->name('site.terms');
-        Route::get('privacy', [SiteController::class, 'privacy'])->name('site.privacy');
+        Route::get('terms', [SiteController::class, 'terms']);
+        Route::get('privacy', [SiteController::class, 'privacy']);
         Route::redirect('platform', '/site/about')->name('site.platform');
         Route::view('language', 'site.language')->name('site.language');
         Route::get('contact', [ContactController::class, 'show'])->name('site.contact');

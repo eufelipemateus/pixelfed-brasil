@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -10,7 +11,7 @@ uses(LazilyRefreshDatabase::class);
 | Settings name is stored readable
 |--------------------------------------------------------------------------
 |
-| The /settings/home name field keeps the value as entered. Symbols like &,
+| The profile display_name field keeps the value as entered. Symbols like &,
 | < and > are stored verbatim (no entity encoding, no tag stripping). Only
 | control characters are removed and the result is trimmed.
 |
@@ -25,9 +26,9 @@ function updateSettingsName(string $name): string
     $user = User::factory()->create();
     $user->refresh();
 
-    test()->actingAs($user)
-        ->post('/settings/home', ['name' => $name])
-        ->assertRedirect('/settings/home');
+    Passport::actingAs($user, ['write']);
+    test()->patchJson('/api/v1/accounts/update_credentials', ['display_name' => $name])
+        ->assertOk();
 
     $user->profile->refresh();
 

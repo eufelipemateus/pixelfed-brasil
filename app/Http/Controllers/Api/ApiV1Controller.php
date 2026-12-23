@@ -98,7 +98,6 @@ use App\Services\StarterKitConsentService;
 use App\Services\StatusArchiveService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
-use App\Services\Translate\TranslateService;
 use App\Services\UserFilterService;
 use App\Services\UserRoleService;
 use App\Services\UserStorageService;
@@ -944,6 +943,18 @@ class ApiV1Controller extends Controller
         $isFollowing = false;
 
         if (! $isOwner) {
+            $blocked = UserFilter::whereFilterType('block')
+                ->whereIn('filterable_type', ['App\Profile', Profile::class])
+                ->where(function ($query) use ($viewerId, $profileId) {
+                    $query->where(fn ($pair) => $pair->whereUserId($viewerId)->whereFilterableId($profileId))
+                        ->orWhere(fn ($pair) => $pair->whereUserId($profileId)->whereFilterableId($viewerId));
+                })
+                ->exists();
+
+            if ($blocked) {
+                return $this->json([]);
+            }
+
             $isFollowing = FollowerService::follows(
                 (string) $viewerId,
                 (string) $profileId
@@ -2786,7 +2797,7 @@ class ApiV1Controller extends Controller
         $pid = $user->profile_id;
 
         if (intval($pid) === intval($id)) {
-            return $this->json(['error' => 'You cannot mute yourself'], 500);
+            return $this->json(['error' => 'You cannot mute yourself'], 422);
         }
 
         $account = Profile::findOrFail($id);
@@ -5545,32 +5556,6 @@ class ApiV1Controller extends Controller
             ->count();
 
         return $this->json(['count' => $count]);
-    }
-
-    public function translateStatus(Request $request, string $id): JsonResponse
-    {
-        abort_unless($request->user()?->tokenCan('read'), 403);
-        abort_if(! config('pixelfed.translation.enabled'), 403);
-        abort_unless(TranslateService::canTranslate($request->user()), 403);
-        abort_unless(Status::whereKey($id)->exists(), 404);
-
-        $translation = TranslateService::status($id, $request->user()->language ?: app()->getLocale());
-        abort_unless($translation, 404);
-
-        return $this->json(['text' => $translation['text']]);
-    }
-
-    public function translateBio(Request $request, string $id): JsonResponse
-    {
-        abort_unless($request->user()?->tokenCan('read'), 403);
-        abort_if(! config('pixelfed.translation.enabled'), 403);
-        abort_unless(TranslateService::canTranslate($request->user()), 403);
-        abort_unless(Profile::whereKey($id)->exists(), 404);
-
-        $translation = TranslateService::bio($id, $request->user()->language ?: app()->getLocale());
-        abort_unless($translation, 404);
-
-        return $this->json(['text' => $translation['text']]);
     }
 
     /**

@@ -87,6 +87,7 @@ class UsersController extends AdminApiController
         $data = $request->validate([
             'q' => 'sometimes|nullable|string|max:100',
             'filter' => ['sometimes', Rule::in(self::FILTERS)],
+            'trashed' => 'sometimes|boolean',
             'network' => 'sometimes|nullable|integer|min:1|max:4294967295',
             'country' => 'sometimes|nullable|string|size:2|alpha',
             'sort' => ['sometimes', Rule::in(self::SORTS)],
@@ -129,6 +130,7 @@ class UsersController extends AdminApiController
         $data = $request->validate([
             'q' => 'sometimes|nullable|string|max:100',
             'filter' => ['sometimes', Rule::in(self::FILTERS)],
+            'trashed' => 'sometimes|boolean',
             'network' => 'sometimes|nullable|integer|min:1|max:4294967295',
             'country' => 'sometimes|nullable|string|size:2|alpha',
         ]);
@@ -568,9 +570,9 @@ class UsersController extends AdminApiController
 
     protected function filtered(string $filter, string $q, array $filters = []): Builder
     {
-        $query = User::query()->where(function ($w) use ($filter) {
-            if ($filter === 'suspended') {
-                $w->where('users.status', AccountSuspensionService::STATUS);
+        $query = User::query()->where(function ($w) use ($filters) {
+            if (! empty($filters['trashed'])) {
+                $w->whereIn('users.status', ['delete', 'deleted'])->orWhereNotNull('users.delete_after');
 
                 return;
             }
@@ -579,6 +581,7 @@ class UsersController extends AdminApiController
         });
 
         match ($filter) {
+            'suspended' => $query->where('users.status', AccountSuspensionService::STATUS),
             'new' => $query->where('users.created_at', '>', now()->subDays(MemberRoleService::NEW_DAYS)),
             'staff' => $query->where(fn ($w) => $w->where('users.is_admin', true)->orWhereIn('users.id', DB::table('staff_role_user')->select('user_id'))),
             'limited' => $query->whereIn('users.id', array_keys(array_filter(MemberRoleService::assigned(), fn ($slug) => $slug === 'limited')) ?: [0]),
@@ -751,7 +754,7 @@ class UsersController extends AdminApiController
         return match (true) {
             $user->status === AccountSuspensionService::STATUS => 'suspended',
             $user->status === 'disabled' => 'deactivated',
-            in_array($user->status, ['delete', 'deleted'], true) => 'deleting',
+            in_array($user->status, ['delete', 'deleted'], true) || $user->delete_after !== null => 'deleting',
             $memberRole === 'limited' => 'limited',
             $flags['held'] > 0 || $flags['reports'] > 0 => 'flagged',
             $user->email_verified_at === null => 'unverified',

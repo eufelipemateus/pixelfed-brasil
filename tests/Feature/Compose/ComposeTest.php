@@ -19,12 +19,16 @@ describe('compose page', function () {
 
         $this->actingAs($user)
             ->get('/i/compose')
-            ->assertOk();
+            ->assertRedirect('/compose');
+
+        $this->get('/compose')->assertOk()->assertViewIs('webui');
     });
 
     it('requires authentication', function () {
         $this->get('/i/compose')
-            ->assertStatus(403);
+            ->assertRedirect('/compose');
+
+        $this->get('/compose')->assertRedirect('/login');
     });
 });
 

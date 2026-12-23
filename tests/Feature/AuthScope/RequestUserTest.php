@@ -21,13 +21,15 @@ uses(LazilyRefreshDatabase::class);
 */
 
 describe('controllers using $request->user() (web)', function () {
-    it('AccountController: follow requests page loads', function () {
+    it('WebUiController: follow requests redirect to notifications', function () {
         $user = User::factory()->create();
         $user->refresh();
 
         $this->actingAs($user)
             ->get('/account/follow-requests')
-            ->assertOk();
+            ->assertRedirect('/notifications?requests=1');
+
+        $this->get('/notifications?requests=1')->assertOk()->assertViewIs('webui');
     });
 
     it('InternalApiController: compose settings loads', function () {
@@ -57,13 +59,15 @@ describe('controllers using $request->user() (web)', function () {
             ->assertOk();
     });
 
-    it('ProfileController: meRedirect resolves for authed user', function () {
+    it('SpaController: profile redirect resolves for authed user', function () {
         $user = User::factory()->create();
         $user->refresh();
 
         $this->actingAs($user)
             ->get('/i/web/profile/me')
-            ->assertOk();
+            ->assertRedirect('/@'.$user->username);
+
+        $this->get('/@'.$user->username)->assertOk()->assertViewIs('webui');
     });
 
     it('StatusController: status show page works for public status', function () {
@@ -75,7 +79,7 @@ describe('controllers using $request->user() (web)', function () {
             'scope' => 'public',
         ]);
 
-        // Unauthenticated users get redirected to SPA for public statuses
+        // Public permalinks serve the SPA with status metadata.
         $this->get("/p/{$user->username}/{$status->id}")
             ->assertOk();
     });
@@ -90,13 +94,25 @@ describe('controllers using $request->user() (web)', function () {
             ->assertOk();
     });
 
-    it('CommentController: requires auth for commenting', function () {
+    it('ApiV1Controller: requires auth for commenting', function () {
+        $this->postJson('/api/v1/statuses', ['status' => 'Anonymous comment'])
+            ->assertUnauthorized();
+
         $user = User::factory()->create();
         $user->refresh();
+        $parent = Status::factory()->create(['profile_id' => $user->profile_id]);
+        Passport::actingAs($user, ['write']);
 
-        $this->actingAs($user)
-            ->getJson('/account/direct')
-            ->assertOk();
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => $parent->id,
+            'status' => 'Authenticated comment',
+        ])->assertOk()->assertJsonPath('account.id', (string) $user->profile_id);
+
+        $this->assertDatabaseHas('statuses', [
+            'profile_id' => $user->profile_id,
+            'in_reply_to_id' => $parent->id,
+            'caption' => 'Authenticated comment',
+        ]);
     });
 
     it('TimelineController: public timeline loads', function () {
@@ -105,7 +121,9 @@ describe('controllers using $request->user() (web)', function () {
 
         $this->actingAs($user)
             ->get('/timeline/public')
-            ->assertOk();
+            ->assertRedirect('/?feed=local');
+
+        $this->get('/?feed=local')->assertOk()->assertViewIs('webui');
     });
 });
 
@@ -210,7 +228,7 @@ describe('middleware using $request->user()', function () {
         $user->refresh();
 
         $this->actingAs($user)
-            ->get('/settings/security')
+            ->get('/settings/developers')
             ->assertRedirect(route('password.confirm'));
     });
 
@@ -219,7 +237,7 @@ describe('middleware using $request->user()', function () {
         $user->refresh();
 
         $this->actingAs($user)
-            ->get('/settings/home')
+            ->get('/settings')
             ->assertOk();
     });
 });

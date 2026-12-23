@@ -3,30 +3,46 @@
 use App\Models\User;
 use App\Services\AccountService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\Cache;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
-it('keeps profile data inside the SPA script and exposes translation availability', function () {
+it('keeps profile data out of executable SPA markup and exposes translation availability via API', function () {
     config([
-        'exp.spa' => true,
-        'pixelfed.translation.enabled' => true,
-        'pixelfed.translation.users_limited' => false,
+        'translation.enabled' => true,
+        'instance.enable_cc' => false,
     ]);
 
     $user = User::factory()->create();
     $user->refresh();
 
     $closingScript = '</script><script>alert(1)</script>';
-    Cache::put(AccountService::CACHE_KEY.$user->profile_id, [
-        'username' => $user->username,
-        'name' => $closingScript,
-    ], 60);
+    // WebUiMeta strips literal tags before decoding entities. The decoded
+    // payload must still be escaped when Blade writes the metadata.
+    $encodedScript = htmlspecialchars($closingScript, ENT_QUOTES, 'UTF-8');
+    $user->profile->update(['name' => $encodedScript]);
+    AccountService::del($user->profile_id);
 
     $this->actingAs($user)
-        ->get('/i/web')
+        ->get('/')
         ->assertOk()
-        ->assertSee('can_translate: true', false)
-        ->assertSee('\u003C\/script\u003E', false)
+        ->assertViewIs('webui')
         ->assertDontSee($closingScript, false);
+
+    // Profile metadata is rendered by Blade; account data is fetched as JSON.
+    $this->get('/@'.$user->username)
+        ->assertOk()
+        ->assertSee($encodedScript, false)
+        ->assertDontSee($closingScript, false);
+
+    Passport::actingAs($user, ['read']);
+
+    $this->getJson('/api/v1/accounts/verify_credentials')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/json')
+        ->assertJsonPath('display_name', $encodedScript);
+
+    $this->getJson('/api/v1.2/translation')
+        ->assertOk()
+        ->assertJsonPath('enabled', true);
 });

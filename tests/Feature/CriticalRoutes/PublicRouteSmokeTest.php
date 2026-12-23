@@ -23,11 +23,13 @@ test('login page loads', function () {
 });
 
 test('app page uses official store badges', function () {
+    config(['pixelfed.brasil.enabled' => true]);
+
     $this->get('/app')
         ->assertStatus(200)
-        ->assertSee('https://assets.ubuntu.com/v1/b16729d2-snap-store-black.svg', false)
-        ->assertSee('https://get.microsoft.com/images/pt-br%20dark.svg', false)
-        ->assertSee('https://play.google.com/intl/en_us/badges/static/images/badges/pt-br_badge_web_generic.png', false);
+        ->assertSee('/img/site/app/snap-store.svg', false)
+        ->assertSee('/img/site/app/microsoft-store.svg', false)
+        ->assertSee('/img/site/app/google-play.png', false);
 });
 
 test('well-known nodeinfo returns json', function () {
@@ -110,7 +112,7 @@ describe('guest profile page (regression: cached UserSetting model)', function (
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->get('/'.$user->username)
+        $this->get('/@'.$user->username)
             ->assertStatus(200);
     });
 
@@ -119,12 +121,12 @@ describe('guest profile page (regression: cached UserSetting model)', function (
         $user->refresh();
 
         // First request populates the profile:settings cache.
-        $this->get('/'.$user->username)
+        $this->get('/@'.$user->username)
             ->assertStatus(200);
 
         // Second request reads from cache — this is where a cached Eloquent
         // model previously deserialized as an incomplete object and 500'd.
-        $this->get('/'.$user->username)
+        $this->get('/@'.$user->username)
             ->assertStatus(200);
     });
 
@@ -136,8 +138,8 @@ describe('guest profile page (regression: cached UserSetting model)', function (
         // to defaults instead of throwing on a null relation.
         UserSetting::where('user_id', $user->id)->delete();
 
-        $this->get('/'.$user->username)->assertStatus(200);
-        $this->get('/'.$user->username)->assertStatus(200);
+        $this->get('/@'.$user->username)->assertStatus(200);
+        $this->get('/@'.$user->username)->assertStatus(200);
     });
 });
 
@@ -156,36 +158,38 @@ describe('canonical static site pages (regression: cached Page model)', function
 
     it('renders db-backed terms content twice', function () {
         Page::create([
-            'slug' => '/terms',
+            'slug' => '/site/terms',
             'title' => 'Terms',
             'content' => '<p>Custom terms content</p>',
             'active' => true,
         ]);
 
-        $this->get('/terms')
+        $this->getJson('/api/v1.2/site/pages/terms')
             ->assertStatus(200)
-            ->assertSee('Custom terms content', false);
+            ->assertJsonPath('content', '<p>Custom terms content</p>');
 
-        $this->get('/terms')
+        $this->getJson('/api/v1.2/site/pages/terms')
             ->assertStatus(200)
-            ->assertSee('Custom terms content', false);
+            ->assertJsonPath('content', '<p>Custom terms content</p>');
     });
 
     it('loads legal notice twice when a page exists', function () {
         Page::create([
-            'slug' => '/legal-notice',
+            'slug' => '/site/legal-notice',
             'title' => 'Legal Notice',
             'content' => '<p>Legal notice body</p>',
             'active' => true,
         ]);
 
-        $this->get('/legal-notice')
-            ->assertStatus(200)
-            ->assertSee('Legal notice body', false);
+        $this->get('/legal-notice')->assertOk()->assertViewIs('webui');
 
-        $this->get('/legal-notice')
+        $this->getJson('/api/v1.2/site/pages/legal-notice')
             ->assertStatus(200)
-            ->assertSee('Legal notice body', false);
+            ->assertJsonPath('content', '<p>Legal notice body</p>');
+
+        $this->getJson('/api/v1.2/site/pages/legal-notice')
+            ->assertStatus(200)
+            ->assertJsonPath('content', '<p>Legal notice body</p>');
     });
 
     it('loads mobile terms and privacy twice', function () {
@@ -210,7 +214,8 @@ describe('static informational pages load for guests', function () {
     });
 
     test('developer api page loads', function () {
-        $this->get('/site/developer-api')->assertStatus(200);
+        $this->get('/site/developer-api')->assertRedirect('/site/open-source');
+        $this->get('/site/open-source')->assertOk();
     });
 
     test('getting started kb page loads', function () {
@@ -233,19 +238,19 @@ describe('community guidelines page (regression: cached page render)', function 
 
     it('renders db-backed content twice', function () {
         Page::create([
-            'slug' => '/kb/community-guidelines',
+            'slug' => '/site/kb/community-guidelines',
             'title' => 'Community Guidelines',
             'content' => '<p>Be excellent to each other</p>',
             'active' => true,
         ]);
 
-        $this->get('/site/kb/community-guidelines')
+        $this->getJson('/api/v1.2/site/pages/community-guidelines')
             ->assertStatus(200)
-            ->assertSee('Be excellent to each other', false);
+            ->assertJsonPath('content', '<p>Be excellent to each other</p>');
 
-        $this->get('/site/kb/community-guidelines')
+        $this->getJson('/api/v1.2/site/pages/community-guidelines')
             ->assertStatus(200)
-            ->assertSee('Be excellent to each other', false);
+            ->assertJsonPath('content', '<p>Be excellent to each other</p>');
     });
 });
 

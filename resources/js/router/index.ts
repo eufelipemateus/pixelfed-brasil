@@ -490,6 +490,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'site/terms',
+        alias: '/terms',
         name: 'terms',
         component: () => import('@/pages/site/legal.vue'),
         props: { page: 'terms' },
@@ -497,6 +498,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'site/privacy',
+        alias: '/privacy',
         name: 'privacy',
         component: () => import('@/pages/site/legal.vue'),
         props: { page: 'privacy' },
@@ -504,6 +506,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'site/kb/community-guidelines',
+        alias: '/kb/community-guidelines',
         name: 'communityGuidelines',
         component: () => import('@/pages/site/legal.vue'),
         props: { page: 'community-guidelines' },
@@ -511,6 +514,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'site/legal-notice',
+        alias: '/legal-notice',
         name: 'legalNotice',
         component: () => import('@/pages/site/legal.vue'),
         props: { page: 'legal-notice' },

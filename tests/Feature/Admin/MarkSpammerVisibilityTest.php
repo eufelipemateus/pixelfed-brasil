@@ -1,10 +1,10 @@
 <?php
 
-use Laravel\Passport\Passport;
 use App\Models\AccountInterstitial;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 

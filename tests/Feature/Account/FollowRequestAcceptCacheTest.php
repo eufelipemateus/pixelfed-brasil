@@ -4,6 +4,7 @@ use App\Models\FollowRequest;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -38,12 +39,17 @@ it('clears the accepted follower following-count cache on accept', function () {
         'is_local' => true,
     ]);
 
-    $this->actingAs($locked)
-        ->post('/account/follow-requests', [
-            'action' => 'accept',
-            'id' => $fr->id,
-        ])
-        ->assertOk();
+    Passport::actingAs($locked, ['follow']);
+
+    $this->postJson('/api/v1/follow_requests/'.$follower->profile_id.'/authorize')
+        ->assertOk()
+        ->assertJsonPath('followed_by', true);
+
+    $this->assertDatabaseMissing('follow_requests', ['id' => $fr->id]);
+    $this->assertDatabaseHas('followers', [
+        'profile_id' => $follower->profile_id,
+        'following_id' => $locked->profile_id,
+    ]);
 
     // The follower now follows one account; the cached count must reflect it.
     $fresh = Profile::find($follower->profile_id);

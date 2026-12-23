@@ -5,13 +5,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
-
-function profileUpdateConfirmedSession(): array
-{
-    return ['sudoMode' => time()];
-}
 
 /*
 |--------------------------------------------------------------------------
@@ -23,12 +19,12 @@ describe('profile update', function () {
     it('updates the display name', function () {
         $user = User::factory()->create();
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'name' => 'New Display Name',
-            ])
-            ->assertRedirect('/settings/home');
+        $this->patchJson('/api/v1/accounts/update_credentials', [
+            'display_name' => 'New Display Name',
+        ])
+            ->assertOk();
 
         $user->profile->refresh();
         expect($user->profile->name)->toBe('New Display Name');
@@ -37,12 +33,12 @@ describe('profile update', function () {
     it('updates the bio', function () {
         $user = User::factory()->create();
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'bio' => 'This is my updated bio',
-            ])
-            ->assertRedirect('/settings/home');
+        $this->patchJson('/api/v1/accounts/update_credentials', [
+            'note' => 'This is my updated bio',
+        ])
+            ->assertOk();
 
         $user->profile->refresh();
         expect($user->profile->bio)->toContain('This is my updated bio');
@@ -51,35 +47,37 @@ describe('profile update', function () {
     it('rejects a bio exceeding max length', function () {
         $user = User::factory()->create();
         $user->refresh();
+        Passport::actingAs($user, ['write']);
         $maxLen = config('pixelfed.max_bio_length', 125);
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'bio' => str_repeat('a', $maxLen + 10),
-            ])
-            ->assertSessionHasErrors('bio');
+        $this->patchJson('/api/v1/accounts/update_credentials', [
+            'note' => str_repeat('a', $maxLen + 10),
+        ])
+            ->assertUnprocessable()->assertJsonValidationErrors('note');
     });
 
     it('rejects an invalid website URL', function () {
         $user = User::factory()->create();
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'website' => 'not-a-url',
-            ])
-            ->assertSessionHasErrors('website');
+        $this->putJson('/api/v1.2/settings/links', [
+            'fields' => [],
+            'website' => 'not-a-url',
+        ])
+            ->assertUnprocessable()->assertJsonValidationErrors('website');
     });
 
     it('accepts a valid website URL', function () {
         $user = User::factory()->create();
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'website' => 'https://example.com',
-            ])
-            ->assertRedirect('/settings/home');
+        $this->putJson('/api/v1.2/settings/links', [
+            'fields' => [],
+            'website' => 'https://example.com',
+        ])
+            ->assertOk();
 
         $user->profile->refresh();
         expect($user->profile->website)->toBe('https://example.com');
@@ -94,15 +92,14 @@ describe('password change', function () {
             'password' => Hash::make('old-password'),
         ]);
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->withSession(profileUpdateConfirmedSession())
-            ->post('/settings/password', [
-                'current' => 'old-password',
-                'password' => 'new-secure-pass-123',
-                'password_confirmation' => 'new-secure-pass-123',
-            ])
-            ->assertRedirect('/settings/home');
+        $this->postJson('/api/v1.2/settings/password', [
+            'current_password' => 'old-password',
+            'password' => 'new-secure-pass-123',
+            'password_confirmation' => 'new-secure-pass-123',
+        ])
+            ->assertOk();
 
         $user->refresh();
         expect(Hash::check('new-secure-pass-123', $user->password))->toBeTrue();
@@ -115,15 +112,14 @@ describe('password change', function () {
             'password' => Hash::make('old-password'),
         ]);
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->withSession(profileUpdateConfirmedSession())
-            ->post('/settings/password', [
-                'current' => 'wrong-password',
-                'password' => 'new-secure-pass-123',
-                'password_confirmation' => 'new-secure-pass-123',
-            ])
-            ->assertRedirect();
+        $this->postJson('/api/v1.2/settings/password', [
+            'current_password' => 'wrong-password',
+            'password' => 'new-secure-pass-123',
+            'password_confirmation' => 'new-secure-pass-123',
+        ])
+            ->assertUnprocessable()->assertJsonValidationErrors('current_password');
 
         $user->refresh();
         expect(Hash::check('old-password', $user->password))->toBeTrue();
@@ -134,15 +130,14 @@ describe('password change', function () {
             'password' => Hash::make('same-password'),
         ]);
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->withSession(profileUpdateConfirmedSession())
-            ->post('/settings/password', [
-                'current' => 'same-password',
-                'password' => 'same-password',
-                'password_confirmation' => 'same-password',
-            ])
-            ->assertSessionHasErrors('password');
+        $this->postJson('/api/v1.2/settings/password', [
+            'current_password' => 'same-password',
+            'password' => 'same-password',
+            'password_confirmation' => 'same-password',
+        ])
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
     });
 
     it('rejects password shorter than minimum length', function () {
@@ -150,23 +145,27 @@ describe('password change', function () {
             'password' => Hash::make('old-password'),
         ]);
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->withSession(profileUpdateConfirmedSession())
-            ->post('/settings/password', [
-                'current' => 'old-password',
-                'password' => 'short',
-                'password_confirmation' => 'short',
-            ])
-            ->assertSessionHasErrors('password');
+        $this->postJson('/api/v1.2/settings/password', [
+            'current_password' => 'old-password',
+            'password' => 'short',
+            'password_confirmation' => 'short',
+        ])
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
     });
 
-    it('requires password confirmation to access the password page', function () {
+    it('requires the current password to change the password', function () {
         $user = User::factory()->create();
         $user->refresh();
+        Passport::actingAs($user, ['read', 'write', 'security:write']);
 
-        $this->actingAs($user)
-            ->get('/settings/password')
-            ->assertRedirect(route('password.confirm'));
+        $this->postJson('/api/v1.2/settings/password', [
+            'password' => 'new-secure-pass-123',
+            'password_confirmation' => 'new-secure-pass-123',
+        ])
+            ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+
+        expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
     });
 });

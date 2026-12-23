@@ -59,15 +59,9 @@ function rbdStatusReport(User $spammer): Report
 
 function rbdHandle($test, User $admin, Report $report, string $action)
 {
-    return $test->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->postJson('/i/admin/api/reports/handle', [
-            'id' => $report->id,
-            'object_id' => $report->object_id,
-            'object_type' => $report->object_type,
-            'action' => $action,
-            'action_type' => 'profile',
-        ]);
+    actingAsAdminApi($admin);
+
+    return $test->postJson('/api/v1.2/admin/reports/'.$report->id.'/action', ['action' => $action]);
 }
 
 function rbdSpamReport(User $spammer): AccountInterstitial
@@ -85,27 +79,26 @@ function rbdSpamReport(User $spammer): AccountInterstitial
     ]);
 }
 
-function rbdSpamHandle($test, User $admin, AccountInterstitial $report, string $action)
+function rbdSpamHandle($test, User $admin, AccountInterstitial $report)
 {
-    return $test->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->postJson('/i/admin/api/reports/spam/handle', [
-            'id' => $report->id,
-            'action' => $action,
-        ]);
+    actingAsAdminApi($admin);
+
+    return $test->postJson('/api/v1.2/admin/autospam/'.$report->id.'/action', ['action' => 'block_delete_account']);
 }
 
 it('blocks the signup ip and deletes the account from a report', function () {
     $spammer = rbdSpammer();
     $report = rbdStatusReport($spammer);
 
-    rbdHandle($this, rbdAdmin(), $report, 'block-ip-delete')
+    rbdHandle($this, rbdAdmin(), $report, 'account.block-delete')
         ->assertOk()
-        ->assertJson(['ip' => '203.0.113.77', 'username' => 'casinodeals', 'blocked' => ['ip']]);
+        ->assertJson(['ok' => true, 'closed' => 1]);
 
     expect(RegistrationBlockService::ipBlocked('203.0.113.77', false))->toBeTrue();
     expect(RegistrationBlockService::usernameBlocked('casinodeals', false))->toBeFalse();
-    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETED);
+    expect(RegistrationBlock::where('type', 'ip')->value('pattern'))->toBe('203.0.113.77');
+    expect(RegistrationBlock::count())->toBe(1);
+    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
     expect($report->fresh()->admin_seen)->not->toBeNull();
     Queue::assertPushed(DeleteAccountPipeline::class);
 });
@@ -114,14 +107,19 @@ it('blocks the username and signup ip and deletes the account from a report', fu
     $spammer = rbdSpammer();
     $report = rbdStatusReport($spammer);
 
-    rbdHandle($this, rbdAdmin(), $report, 'block-username-ip-delete')
+    rbdHandle($this, rbdAdmin(), $report, 'account.block-username-delete')
         ->assertOk()
-        ->assertJson(['blocked' => ['ip', 'username']]);
+        ->assertJson(['ok' => true, 'closed' => 1]);
 
     expect(RegistrationBlockService::ipBlocked('203.0.113.77', false))->toBeTrue();
     expect(RegistrationBlockService::usernameBlocked('casinodeals', false))->toBeTrue();
+    expect(RegistrationBlockService::usernameBlocked('casinodealsother', false))->toBeFalse();
+    expect(RegistrationBlockService::ipBlocked('203.0.113.78', false))->toBeFalse();
     expect(RegistrationBlock::where('type', 'ip')->value('note'))->toContain('@casinodeals');
-    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETED);
+    expect(RegistrationBlock::count())->toBe(2);
+    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
+    expect($report->fresh()->admin_seen)->not->toBeNull();
+    Queue::assertPushed(DeleteAccountPipeline::class);
 });
 
 it('still deletes when the reported post is already gone', function () {
@@ -129,29 +127,30 @@ it('still deletes when the reported post is already gone', function () {
     $report = rbdStatusReport($spammer);
     Status::whereKey($report->object_id)->forceDelete();
 
-    rbdHandle($this, rbdAdmin(), $report, 'block-ip-delete')->assertOk();
+    rbdHandle($this, rbdAdmin(), $report, 'account.block-delete')->assertOk();
 
-    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETED);
+    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
 });
 
 it('does not duplicate rules that already cover the account', function () {
     RegistrationBlockService::store('ip', 'exact', '203.0.113.0/24');
     $spammer = rbdSpammer();
 
-    rbdHandle($this, rbdAdmin(), rbdStatusReport($spammer), 'block-ip-delete')
+    rbdHandle($this, rbdAdmin(), rbdStatusReport($spammer), 'account.block-delete')
         ->assertOk()
-        ->assertJson(['blocked' => []]);
+        ->assertJson(['ok' => true, 'closed' => 1]);
 
     expect(RegistrationBlock::count())->toBe(1);
-    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETED);
+    expect(RegistrationBlock::first()->pattern)->toBe('203.0.113.0/24');
+    expect($spammer->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
 });
 
 it('refuses and changes nothing when no signup ip was recorded', function () {
     $spammer = rbdSpammer(['app_register_ip' => null]);
 
-    rbdHandle($this, rbdAdmin(), rbdStatusReport($spammer), 'block-username-ip-delete')
+    rbdHandle($this, rbdAdmin(), rbdStatusReport($spammer), 'account.block-username-delete')
         ->assertStatus(422)
-        ->assertJsonPath('error', fn ($e) => str_contains($e, 'No signup IP'));
+        ->assertJsonPath('error', 'That action is not available for this report.');
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($spammer->fresh()->status)->toBe(StatusEnums::ACTIVE);
@@ -162,7 +161,7 @@ it('refuses when account deletion is disabled', function () {
     config(['pixelfed.account_deletion' => false]);
     $spammer = rbdSpammer();
 
-    rbdHandle($this, rbdAdmin(), rbdStatusReport($spammer), 'block-ip-delete')->assertStatus(422);
+    rbdHandle($this, rbdAdmin(), rbdStatusReport($spammer), 'account.block-delete')->assertStatus(422);
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($spammer->fresh()->status)->toBe(StatusEnums::ACTIVE);
@@ -171,7 +170,7 @@ it('refuses when account deletion is disabled', function () {
 it('refuses admin accounts', function () {
     $other = rbdSpammer(['is_admin' => true]);
 
-    rbdHandle($this, rbdAdmin(), rbdStatusReport($other), 'block-ip-delete')->assertStatus(422);
+    rbdHandle($this, rbdAdmin(), rbdStatusReport($other), 'account.block-delete')->assertForbidden();
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($other->fresh()->status)->toBe(StatusEnums::ACTIVE);
@@ -191,31 +190,41 @@ it('refuses remote accounts', function () {
         'type' => 'spam',
     ]);
 
-    rbdHandle($this, rbdAdmin(), $report, 'block-ip-delete')->assertStatus(422);
+    rbdHandle($this, rbdAdmin(), $report, 'account.block-delete')->assertStatus(422);
 
     expect(RegistrationBlock::count())->toBe(0);
 });
 
-it('blocks and deletes from the autospam modal', function () {
+it('blocks only the signup ip and deletes the account from the autospam modal', function () {
+    $existing = RegistrationBlockService::store('username', 'exact', 'alreadyblocked');
     $spammer = rbdSpammer();
     $report = rbdSpamReport($spammer);
 
-    rbdSpamHandle($this, rbdAdmin(), $report, 'block-username-ip-delete-profile')
+    rbdSpamHandle($this, rbdAdmin(), $report)
         ->assertOk()
-        ->assertJson(['ip' => '203.0.113.77', 'blocked' => ['ip', 'username']]);
+        ->assertJson(['ok' => true, 'closed' => 1]);
 
     expect(RegistrationBlockService::ipBlocked('203.0.113.77', false))->toBeTrue();
-    expect(RegistrationBlockService::usernameBlocked('casinodeals', false))->toBeTrue();
+    expect(RegistrationBlockService::ipBlocked('203.0.113.78', false))->toBeFalse();
+    expect(RegistrationBlockService::usernameBlocked('casinodeals', false))->toBeFalse();
+    expect(RegistrationBlockService::usernameBlocked('othername', false))->toBeFalse();
+    expect(RegistrationBlockService::usernameBlocked('alreadyblocked', false))->toBeTrue();
+    expect(RegistrationBlock::where('type', 'username')->pluck('id')->all())->toBe([$existing->id]);
     expect($spammer->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
     expect($report->fresh()->appeal_handled_at)->not->toBeNull();
     Queue::assertPushed(DeleteAccountPipeline::class);
+
+    config(['pixelfed.open_registration' => true, 'pixelfed.max_users' => 1000]);
+    $this->app['auth']->shouldUse('web');
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.77'])->get('/register')->assertForbidden();
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.78'])->get('/register')->assertOk();
 });
 
 it('refuses from the autospam modal when no signup ip was recorded', function () {
     $spammer = rbdSpammer(['app_register_ip' => null]);
     $report = rbdSpamReport($spammer);
 
-    rbdSpamHandle($this, rbdAdmin(), $report, 'block-ip-delete-profile')->assertStatus(422);
+    rbdSpamHandle($this, rbdAdmin(), $report)->assertStatus(422);
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($spammer->fresh()->status)->toBe(StatusEnums::ACTIVE);
@@ -227,8 +236,15 @@ it('does not let non admins use the new actions', function () {
     $user = User::factory()->create(['is_admin' => false]);
     $user->refresh();
 
-    rbdHandle($this, $user, rbdStatusReport($spammer), 'block-ip-delete');
+    $report = rbdStatusReport($spammer);
+    $spamReport = rbdSpamReport($spammer);
+
+    rbdHandle($this, $user, $report, 'account.block-delete')->assertForbidden();
+    rbdSpamHandle($this, $user, $spamReport)->assertForbidden();
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($spammer->fresh()->status)->toBe(StatusEnums::ACTIVE);
+    expect($report->fresh()->admin_seen)->toBeNull();
+    expect($spamReport->fresh()->appeal_handled_at)->toBeNull();
+    Queue::assertNotPushed(DeleteAccountPipeline::class);
 });

@@ -11,31 +11,35 @@ uses(LazilyRefreshDatabase::class);
 | Community guidelines page must not bake layout values into cache
 |--------------------------------------------------------------------------
 |
-| communityGuidelines() cached the fully-rendered HTML (layout + footer), so
-| config-derived footer values were frozen at cache-warm time. It must cache
-| only the page payload and render the layout per request like its siblings.
+| The SPA retrieves a cached page payload through its API. The document must
+| still render current instance metadata for every request.
 |
 */
 
-it('re-renders the footer version per request instead of serving a cached blob', function () {
+it('re-renders the page metadata per request while caching the page payload', function () {
     Page::create([
-        'slug' => '/kb/community-guidelines',
+        'slug' => '/site/kb/community-guidelines',
         'title' => 'Community Guidelines',
         'content' => '<p>Be nice.</p>',
         'active' => true,
     ]);
 
-    // Warm the page with an initial version string.
-    Config::set('pixelfed.version', '1.2.3-warm');
-    $this->get(route('help.community-guidelines'))
-        ->assertOk()
-        ->assertSee('v1.2.3-warm');
+    // The SPA loads the page payload separately from the document metadata.
+    $this->getJson('/api/v1.2/site/pages/community-guidelines')
+        ->assertOk()->assertJsonPath('content', '<p>Be nice.</p>');
 
-    // Change the version; the footer (rendered per request) must reflect it
-    // rather than serving a footer baked into a cached HTML blob.
-    Config::set('pixelfed.version', '9.9.9-fresh');
+    Config::set('app.name', 'Warm instance name');
     $this->get(route('help.community-guidelines'))
         ->assertOk()
-        ->assertSee('v9.9.9-fresh')
-        ->assertDontSee('v1.2.3-warm');
+        ->assertSee('Warm instance name');
+
+    // Instance metadata must not be frozen into the cached page payload.
+    Config::set('app.name', 'Fresh instance name');
+    $this->get(route('help.community-guidelines'))
+        ->assertOk()
+        ->assertSee('Fresh instance name')
+        ->assertDontSee('Warm instance name');
+
+    $this->getJson('/api/v1.2/site/pages/community-guidelines')
+        ->assertOk()->assertJsonPath('content', '<p>Be nice.</p>');
 });

@@ -54,9 +54,12 @@ class Page extends Model
 
     public function editUrl()
     {
-        $slugs = array_map(fn (array $page) => $page['slug'], SitePageService::PAGES);
-        $key = array_search($this->slug, $slugs, true);
+        foreach (array_keys(SitePageService::PAGES) as $key) {
+            if (in_array($this->slug, SitePageService::slugs($key), true)) {
+                return url('/i/admin/pages?page='.$key);
+            }
+        }
 
-        return url('/i/admin/pages'.(is_string($key) ? '?page='.$key : ''));
+        return url('/i/admin/pages');
     }
 }

@@ -35,7 +35,7 @@ describe('private profiles', function () {
 
         $this->getJson("/api/v1/accounts/{$private->profile_id}/statuses")
             ->assertOk()
-            ->assertJson([]);
+            ->assertExactJson([]);
     });
 
     it('shows statuses to followers of a private profile', function () {
@@ -45,7 +45,7 @@ describe('private profiles', function () {
         $private->refresh();
         $private->profile->update(['is_private' => true]);
 
-        Status::factory()->create([
+        $status = Status::factory()->create([
             'profile_id' => $private->profile_id,
             'type' => 'photo',
             'scope' => 'private',
@@ -60,12 +60,14 @@ describe('private profiles', function () {
         Passport::actingAs($user, ['read']);
 
         $this->getJson("/api/v1/accounts/{$private->profile_id}/statuses")
-            ->assertOk();
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', (string) $status->id);
     });
 });
 
 describe('blocked users', function () {
-    it('returns empty when viewing a profile that blocked you', function () {
+    it('returns empty when viewing a profile that blocked you', function (string $version, string $morphType) {
         $user = User::factory()->create();
         $user->refresh();
         $blocker = User::factory()->create();
@@ -81,15 +83,108 @@ describe('blocked users', function () {
         UserFilter::create([
             'user_id' => $blocker->profile_id,
             'filterable_id' => $user->profile_id,
-            'filterable_type' => Profile::class,
+            'filterable_type' => $morphType,
             'filter_type' => 'block',
         ]);
 
         Passport::actingAs($user, ['read']);
 
-        $this->getJson("/api/v1/accounts/{$blocker->profile_id}/statuses")
+        $this->getJson("/api/{$version}/accounts/{$blocker->profile_id}/statuses")
             ->assertOk()
-            ->assertJson([]);
+            ->assertExactJson([]);
+    })->with(['v1', 'v1.2'])->with([Profile::class, 'App\Profile']);
+
+    it('returns empty when viewing a profile you blocked', function (string $version, string $morphType) {
+        $viewer = User::factory()->create();
+        $viewer->refresh();
+        $author = User::factory()->create();
+        $author->refresh();
+
+        Status::factory()->photo()->create(['profile_id' => $author->profile_id]);
+
+        UserFilter::create([
+            'user_id' => $viewer->profile_id,
+            'filterable_id' => $author->profile_id,
+            'filterable_type' => $morphType,
+            'filter_type' => 'block',
+        ]);
+
+        Passport::actingAs($viewer, ['read']);
+
+        $this->getJson("/api/{$version}/accounts/{$author->profile_id}/statuses")
+            ->assertOk()
+            ->assertExactJson([]);
+    })->with(['v1', 'v1.2'])->with([Profile::class, 'App\Profile']);
+
+    it('keeps public posts visible when the blocks concern a third account', function (string $version) {
+        $viewer = User::factory()->create();
+        $viewer->refresh();
+        $author = User::factory()->create();
+        $author->refresh();
+        $third = User::factory()->create();
+        $third->refresh();
+        $status = Status::factory()->photo()->create(['profile_id' => $author->profile_id]);
+
+        foreach ([$viewer, $author] as $blocker) {
+            UserFilter::create([
+                'user_id' => $blocker->profile_id,
+                'filterable_id' => $third->profile_id,
+                'filterable_type' => Profile::class,
+                'filter_type' => 'block',
+            ]);
+        }
+
+        Passport::actingAs($viewer, ['read']);
+
+        $this->getJson("/api/{$version}/accounts/{$author->profile_id}/statuses")
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', (string) $status->id);
+    })->with(['v1', 'v1.2']);
+
+    it('does not treat muting a profile as blocking its posts', function () {
+        $viewer = User::factory()->create();
+        $viewer->refresh();
+        $author = User::factory()->create();
+        $author->refresh();
+        $status = Status::factory()->photo()->create(['profile_id' => $author->profile_id]);
+
+        UserFilter::create([
+            'user_id' => $viewer->profile_id,
+            'filterable_id' => $author->profile_id,
+            'filterable_type' => Profile::class,
+            'filter_type' => 'mute',
+        ]);
+
+        Passport::actingAs($viewer, ['read']);
+
+        $this->getJson("/api/v1/accounts/{$author->profile_id}/statuses")
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', (string) $status->id);
+    });
+
+    it('keeps the owners private posts visible when they have blocked another account', function () {
+        $owner = User::factory()->create();
+        $owner->refresh();
+        $other = User::factory()->create();
+        $other->refresh();
+        $status = Status::factory()->private()->photo()->create(['profile_id' => $owner->profile_id]);
+
+        UserFilter::create([
+            'user_id' => $owner->profile_id,
+            'filterable_id' => $other->profile_id,
+            'filterable_type' => Profile::class,
+            'filter_type' => 'block',
+        ]);
+
+        Passport::actingAs($owner, ['read']);
+
+        $this->getJson("/api/v1/accounts/{$owner->profile_id}/statuses")
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', (string) $status->id)
+            ->assertJsonPath('0.visibility', 'private');
     });
 });
 
@@ -98,11 +193,13 @@ describe('privacy settings', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->post('/settings/privacy', [
-                'is_private' => 'on',
-            ])
-            ->assertRedirect();
+        Passport::actingAs($user, ['write']);
+
+        $this->putJson('/api/v1.2/settings/privacy', [
+            'is_private' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('is_private', true);
 
         $user->profile->refresh();
         expect((bool) $user->profile->is_private)->toBeTrue();
@@ -113,9 +210,11 @@ describe('privacy settings', function () {
         $user->refresh();
         $user->profile->update(['is_private' => true]);
 
-        $this->actingAs($user)
-            ->post('/settings/privacy', [])
-            ->assertRedirect();
+        Passport::actingAs($user, ['write']);
+
+        $this->putJson('/api/v1.2/settings/privacy', ['is_private' => false])
+            ->assertOk()
+            ->assertJsonPath('is_private', false);
 
         $user->profile->refresh();
         expect((bool) $user->profile->is_private)->toBeFalse();

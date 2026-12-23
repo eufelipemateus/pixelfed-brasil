@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\StatusEnums;
 use App\Models\AccountInterstitial;
 use App\Models\Profile;
 use App\Models\Status;

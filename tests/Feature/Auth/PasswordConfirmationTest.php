@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -26,7 +27,7 @@ it('renders the password confirmation page', function () {
     $this->actingAs($user)
         ->get(route('password.confirm'))
         ->assertOk()
-        ->assertSee('Confirm Password');
+        ->assertSee(__('Confirm your password'));
 });
 
 it('confirms password with correct credentials', function () {
@@ -42,7 +43,7 @@ it('confirms password with correct credentials', function () {
         ->assertSessionHas('auth.password_confirmed_at');
 
     $this->actingAs($user)
-        ->get('/settings/security')
+        ->get('/settings/developers')
         ->assertOk();
 });
 
@@ -56,22 +57,63 @@ it('rejects password confirmation with wrong password', function () {
         ->post('/i/auth/sudo', [
             'password' => 'wrong-password',
         ])->assertRedirect()
-        ->assertSessionHasErrors('password');
+        ->assertSessionHasErrors('password')
+        ->assertSessionMissing('auth.password_confirmed_at');
 });
 
-it('redirects protected routes to password confirmation', function () {
+it('redirects the protected developer page to password confirmation', function () {
+    $user = User::factory()->create()->refresh();
+
+    $this->actingAs($user)
+        ->get('/settings/developers')
+        ->assertRedirect(route('password.confirm'));
+});
+
+it('renders settings pages without password confirmation', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $protectedRoutes = [
+    $settingsRoutes = [
         '/settings/security',
         '/settings/applications',
         '/settings/data-export',
     ];
 
-    foreach ($protectedRoutes as $route) {
+    foreach ($settingsRoutes as $route) {
         $this->actingAs($user)
             ->get($route)
-            ->assertRedirect(route('password.confirm'));
+            ->assertOk()
+            ->assertViewIs('webui');
     }
+});
+
+it('requires password confirmation before creating a personal access token', function () {
+    $user = User::factory()->create()->refresh();
+    config(['instance.oauth.pat_enabled' => true]);
+
+    $this->actingAs($user, 'web')
+        ->postJson('/oauth/personal-access-tokens', ['name' => 'my PAT', 'scopes' => ['read']])
+        ->assertStatus(423)
+        ->assertJson(['message' => 'Password confirmation required.']);
+
+    $this->assertDatabaseCount('oauth_access_tokens', 0);
+});
+
+it('rejects data export without a valid password', function (?string $password) {
+    $user = User::factory()->create()->refresh();
+    Passport::actingAs($user, ['read']);
+
+    $this->postJson('/api/v1.2/settings/export/following', $password === null ? [] : ['password' => $password])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('password');
+})->with(['missing password' => null, 'incorrect password' => 'wrong-password']);
+
+it('allows data export with the correct password', function () {
+    $user = User::factory()->create()->refresh();
+    Passport::actingAs($user, ['read']);
+
+    $this->postJson('/api/v1.2/settings/export/following', ['password' => 'password'])
+        ->assertOk()
+        ->assertDownload('pixelfed-following.json')
+        ->assertStreamedContent('[]');
 });

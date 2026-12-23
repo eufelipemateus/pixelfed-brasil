@@ -144,7 +144,7 @@ class LandingContentService
 
         $photos = max(1, min($photos, 3));
 
-        return Cache::remember('pf:public:landing:creators:v2:'.$photos.':'.md5(implode(',', $ids)), 600, function () use ($ids, $photos) {
+        $creators = Cache::remember('pf:public:landing:creators:v2:'.$photos.':'.md5(implode(',', $ids)), 600, function () use ($ids, $photos) {
             $out = [];
 
             foreach ($ids as $id) {
@@ -163,6 +163,14 @@ class LandingContentService
 
             return $out;
         });
+
+        // A cached card can outlive a privacy change. Recheck visibility before
+        // returning the account or any of its cached cover photos.
+        return array_values(array_filter($creators, function (array $creator) {
+            $account = PublicContentService::account($creator['account']['id']);
+
+            return $account && ($account['local'] ?? false) && PublicContentService::accountIsOpen($account);
+        }));
     }
 
     /**

@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Laravel\Passport\Passport;
 use PragmaRX\Google2FA\Google2FA;
 
 uses(LazilyRefreshDatabase::class);
@@ -25,48 +26,44 @@ beforeEach(function () {
     config(['instance.enable_cc' => false]);
 });
 
-function sudo(): array
-{
-    return ['auth.password_confirmed_at' => time()];
-}
-
-it('does not render or persist backup codes on the setup GET page', function () {
+it('does not return or persist backup codes when provisioning the authenticator', function () {
     $user = User::factory()->create(['2fa_enabled' => false]);
     $user->refresh();
 
-    $response = $this->actingAs($user)
-        ->withSession(sudo())
-        ->get('/settings/security/2fa/setup')
-        ->assertOk();
+    Passport::actingAs($user, ['security:read', 'security:write']);
+    $response = $this->postJson('/api/v1.2/settings/security/two-factor/setup', ['password' => 'password'])
+        ->assertOk()->assertJsonStructure(['secret', 'otpauth_url', 'qr_code'])->assertJsonMissingPath('backup_codes');
 
     // A secret is provisioned (needed to add the authenticator)...
     $user->refresh();
     expect($user->{'2fa_secret'})->not->toBeNull();
 
-    // ...but backup codes are NOT generated/persisted on GET...
+    // ...but backup codes are not generated until the authenticator is confirmed.
     expect($user->{'2fa_backup_codes'})->toBeNull();
 
-    // ...and the backup-codes container renders empty (no codes injected
-    // server-side). Since none are generated on GET, none can leak.
-    expect($response->getContent())->toContain('<code id="backup-codes"></code>');
+    expect($response->json('secret'))->toBe($user->{'2fa_secret'});
+
+    $this->getJson('/api/v1.2/settings/security')->assertOk()
+        ->assertJsonPath('two_factor.enabled', false)
+        ->assertJsonPath('two_factor.recovery_codes_remaining', 0)
+        ->assertJsonMissingPath('backup_codes');
 });
 
 it('generates backup codes only after a valid code is verified', function () {
     $user = User::factory()->create(['2fa_enabled' => false]);
     $user->refresh();
 
-    // Establish a secret (as the GET page would).
+    // Establish a secret as the setup API would.
     $secret = (new Google2FA)->generateSecretKey(32);
     $user->{'2fa_secret'} = $secret;
     $user->save();
 
     $code = (new Google2FA)->getCurrentOtp($secret);
 
-    $json = $this->actingAs($user)
-        ->withSession(sudo())
-        ->postJson('/settings/security/2fa/setup', ['code' => $code])
+    Passport::actingAs($user, ['security:write']);
+    $json = $this->postJson('/api/v1.2/settings/security/two-factor/confirm', ['code' => $code])
         ->assertOk()
-        ->assertJson(['msg' => 'success'])
+        ->assertJsonPath('two_factor.enabled', true)
         ->json();
 
     // Codes returned once in the response...
@@ -87,10 +84,10 @@ it('does not generate backup codes on an invalid verification', function () {
     $user->{'2fa_secret'} = (new Google2FA)->generateSecretKey(32);
     $user->save();
 
-    $this->actingAs($user)
-        ->withSession(sudo())
-        ->postJson('/settings/security/2fa/setup', ['code' => '000000'])
-        ->assertStatus(403);
+    Passport::actingAs($user, ['security:write']);
+    $code = str_pad((string) (((int) (new Google2FA)->getCurrentOtp($user->{'2fa_secret'}) + 1) % 1000000), 6, '0', STR_PAD_LEFT);
+    $this->postJson('/api/v1.2/settings/security/two-factor/confirm', ['code' => $code])
+        ->assertUnprocessable()->assertJsonValidationErrors('code');
 
     $user->refresh();
     expect((bool) $user->{'2fa_enabled'})->toBeFalse();

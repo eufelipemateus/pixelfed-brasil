@@ -15,7 +15,6 @@ use App\Services\PlaceService;
 use App\Services\PostLanguageService;
 use App\Services\PublicTimelineService;
 use App\Services\StatusService;
-use App\Util\Lexer\Autolink;
 use Purify;
 
 class UpdateStatusService

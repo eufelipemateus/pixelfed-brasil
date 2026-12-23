@@ -11,24 +11,28 @@ class SitePageService
     public const PAGES = [
         'terms' => [
             'slug' => '/site/terms',
+            'legacy_slug' => '/terms',
             'cache' => 'site:terms',
             'title' => 'Terms of Use',
             'default' => 'site.pages.terms',
         ],
         'privacy' => [
             'slug' => '/site/privacy',
+            'legacy_slug' => '/privacy',
             'cache' => 'site:privacy',
             'title' => 'Privacy Policy',
             'default' => 'site.pages.privacy',
         ],
         'community-guidelines' => [
             'slug' => '/site/kb/community-guidelines',
+            'legacy_slug' => '/kb/community-guidelines',
             'cache' => 'site:help:community-guidelines',
             'title' => 'Community Guidelines',
             'default' => 'site.pages.community-guidelines',
         ],
         'legal-notice' => [
             'slug' => '/site/legal-notice',
+            'legacy_slug' => '/legal-notice',
             'cache' => 'site:legal-notice',
             'title' => 'Legal Notice',
             'default' => null,
@@ -58,7 +62,7 @@ class SitePageService
             return null;
         }
 
-        $stored = self::stored($page['slug'], $page['cache']);
+        $stored = self::stored($key, $page['cache']);
 
         if ($stored && filled($stored['content'] ?? null)) {
             return [
@@ -90,12 +94,25 @@ class SitePageService
         });
     }
 
-    protected static function stored(string $slug, string $cacheKey): ?array
+    public static function slugs(string $key): array
     {
-        return Cache::remember($cacheKey, now()->addDays(120), function () use ($slug) {
-            $page = Page::whereSlug($slug)->whereActive(true)->first();
+        return [self::PAGES[$key]['slug'], self::PAGES[$key]['legacy_slug']];
+    }
 
-            if (! $page) {
+    public static function find(string $key): ?Page
+    {
+        [$canonical, $legacy] = self::slugs($key);
+
+        // An inactive canonical row still takes precedence over legacy content.
+        return Page::whereSlug($canonical)->first() ?? Page::whereSlug($legacy)->first();
+    }
+
+    protected static function stored(string $key, string $cacheKey): ?array
+    {
+        return Cache::remember($cacheKey, now()->addDays(120), function () use ($key) {
+            $page = self::find($key);
+
+            if (! $page || ! $page->active) {
                 return null;
             }
 

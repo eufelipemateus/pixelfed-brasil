@@ -163,13 +163,17 @@ describe('actor document', function () {
         $user = cpfUser();
         $headers = ['Accept' => 'application/activity+json'];
 
-        $this->get('/users/'.$user->profile->username, $headers)->assertOk();
+        $this->get('/users/'.$user->profile->username, $headers)->assertOk()
+            ->assertJsonPath('interactionPolicy.canCollect.automaticApproval', ['https://www.w3.org/ns/activitystreams#Public']);
 
-        $this->actingAs($user->fresh())
-            ->post('/settings/privacy', ['can_collect' => 'nobody'])
-            ->assertRedirect();
+        Passport::actingAs($user->fresh(), ['read', 'write']);
+        $this->putJson('/api/v1.2/settings/privacy', ['can_collect' => 'nobody'])
+            ->assertOk()->assertJsonPath('can_collect', 'nobody');
 
-        $actor = json_decode($this->get('/users/'.$user->profile->username, $headers)->getContent(), true);
+        // The actor is fetched by a guest, outside the API token's guard.
+        auth('api')->forgetUser();
+        auth()->shouldUse('web');
+        $actor = $this->get('/users/'.$user->profile->username, $headers)->assertOk()->json();
 
         expect($actor['interactionPolicy']['canCollect']['automaticApproval'])->toBe([$user->profile->permalink()]);
     });
@@ -364,7 +368,9 @@ describe('telling other servers', function () {
     it('sends Update(Person) when the setting changes on the privacy page', function () {
         $user = cpfUser();
 
-        $this->actingAs($user->fresh())->post('/settings/privacy', ['can_collect' => 'followers']);
+        Passport::actingAs($user->fresh(), ['read', 'write']);
+        $this->putJson('/api/v1.2/settings/privacy', ['can_collect' => 'followers'])
+            ->assertOk()->assertJsonPath('can_collect', 'followers');
 
         Queue::assertPushed(FederateActorUpdate::class, fn ($job) => $job->profileId === $user->profile_id);
     });

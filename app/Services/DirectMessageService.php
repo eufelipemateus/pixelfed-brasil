@@ -982,6 +982,7 @@ class DirectMessageService
             'requests' => (int) $this->inboxQuery($profileId, 'requests')->count(),
         ];
     }
+
     /**
      * Keep the fork's legacy DirectMessage/Conversation projections in sync
      * while new code uses the DmConversation/DmMessage tables.

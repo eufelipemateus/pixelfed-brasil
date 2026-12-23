@@ -21,6 +21,7 @@ uses(LazilyRefreshDatabase::class);
 
 beforeEach(function () {
     $this->withoutMiddleware(ThrottleRequests::class);
+    $this->withSession(['auth.password_confirmed_at' => time()]);
     app(ClientRepository::class)->createPersonalAccessGrantClient(
         'Test Personal Access Client',
         config('auth.guards.api.provider')

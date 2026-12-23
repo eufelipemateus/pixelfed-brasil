@@ -329,14 +329,6 @@ return [
         'enabled' => (bool) env('PIXELFED_BRASIL_ENABLED', env('APP_DOMAIN') === 'pixelfed.com.br'),
     ],
 
-    'translation' => [
-        'enabled' => env('TRANSLATION_ENABLED', false),
-        'users_limited' => env('TRANSLATION_USERS_LIMITED', false),
-        'provider' => env('TRANSLATION_PROVIDER', 'google'),
-        'google_api_key' => env('GOOGLE_API_KEY', ''),
-        'deepl_api_key' => env('DEEPL_API_KEY', ''),
-    ],
-
     'limit_daily_posts' => [
         'enabled' => env('PF_LIMIT_DAILY_POSTS_ENABLED', false),
         'limit' => (int) env('PF_LIMIT_DAILY_POSTS_LIMIT', 15),

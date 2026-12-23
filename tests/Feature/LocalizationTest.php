@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -197,11 +198,7 @@ describe('logged-in language via change-language endpoint', function () {
     });
 
     it('accepts long custom locale codes such as en-x-pirate when available', function () {
-        $locales = Localization::languages();
-
-        if (! in_array('en-x-pirate', $locales, true)) {
-            test()->markTestSkipped('en-x-pirate locale not present in this environment');
-        }
+        expect(Localization::languages())->toContain('en-x-pirate');
 
         $user = User::factory()->create();
 
@@ -250,73 +247,81 @@ describe('changing language via /i/lang/{locale}', function () {
     });
 });
 
-describe('language settings via /settings/home', function () {
+describe('language settings via the account API', function () {
     it('updates the stored language when a valid locale is submitted', function () {
         $locale = firstNonDefaultLocale();
 
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'name' => $user->name,
+        // The browser uses a stateful API request, so the session must change too.
+        config(['sanctum.stateful' => [parse_url(config('app.url'), PHP_URL_HOST)]]);
+        Passport::actingAs($user, ['read', 'write']);
+        $this->withHeader('Origin', config('app.url'))
+            ->putJson('/api/v1.2/settings/account', [
                 'language' => $locale,
-            ])->assertRedirect('/settings/home');
+            ])->assertOk()->assertJsonPath('language', $locale);
 
         expect($user->fresh()->language)->toBe($locale)
             ->and(session('locale'))->toBe($locale);
+
+        $this->getJson('/api/v1.2/settings/account')->assertOk()->assertJsonPath('language', $locale);
     });
 
     it('rejects a locale code that exceeds the max length', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'name' => $user->name,
-                'language' => 'aa-bbbbbbbbbb', // 13 chars > max:12
-            ])->assertSessionHasErrors('language');
+        Passport::actingAs($user, ['write']);
+        $this->putJson('/api/v1.2/settings/account', [
+            'language' => 'aa-bbbbbbbbbb', // 13 chars > max:12
+        ])->assertUnprocessable()->assertJsonValidationErrors('language');
+
+        expect($user->fresh()->language)->toBeNull();
     });
 });
 
-describe('locale-aware caching of rendered site pages', function () {
+describe('locale isolation of rendered site pages', function () {
     beforeEach(function () {
         Cache::flush();
+        config(['pixelfed.brasil.enabled' => true]);
     });
 
-    it('caches /about under a locale-scoped key', function () {
+    it('renders about in the requested locale without a shared rendered-page cache', function () {
         $this->withSession(['locale' => 'en-US'])
             ->get('/about')
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('lang="en-US"', false)
+            ->assertSee(__('site.about_title', [], 'en-US'))
+            ->assertSee(__('site.about_description', [], 'en-US'));
 
-        expect(Cache::has('site.about_v2:en-US'))->toBeTrue()
-            // The old, locale-unaware key must not be used.
-            ->and(Cache::has('site.about_v2'))->toBeFalse();
+        expect(Cache::has('site.about_v2'))->toBeFalse();
     });
 
     it('does not let a non-default locale poison the cached render of another', function () {
-        $other = firstNonDefaultLocale();
+        $other = 'pt-BR';
+        expect(__('site.about_title', [], $other))->not->toBe(__('site.about_title', [], 'en-US'));
 
         // A visitor on a non-default locale warms the cache first (cold cache).
         $this->withSession(['locale' => $other])
             ->get('/about')
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('lang="pt-BR"', false)
+            ->assertSee(__('site.about_title', [], $other))
+            ->assertSee(__('site.about_description', [], $other))
+            ->assertDontSee(__('site.about_title', [], 'en-US'));
 
-        // Then an en-US visitor: must get its own cache entry, not the
-        // other locale's render.
+        // The next visitor must receive English content even after Portuguese.
         $this->withSession(['locale' => 'en-US'])
             ->get('/about')
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('lang="en-US"', false)
+            ->assertSee(__('site.about_title', [], 'en-US'))
+            ->assertSee(__('site.about_description', [], 'en-US'))
+            ->assertDontSee(__('site.about_title', [], $other));
 
-        // Each locale gets its own cache entry, so the first (non-default)
-        // render cannot overwrite / be served as the en-US render. We assert
-        // key isolation rather than content difference, since a partially
-        // translated locale may legitimately render identically to English.
-        expect(Cache::has('site.about_v2:'.$other))->toBeTrue()
-            ->and(Cache::has('site.about_v2:en-US'))->toBeTrue()
-            // The old shared key must never be written.
-            ->and(Cache::has('site.about_v2'))->toBeFalse();
-    })->skip(fn () => firstNonDefaultLocale() === 'en-US', 'needs a second locale');
+        expect(Cache::has('site.about_v2'))->toBeFalse();
+    });
 });
 
 describe('legacy locale normalization', function () {
@@ -382,30 +387,27 @@ describe('empty string translation fallback', function () {
         // translated key so the assertion does not depend on live Crowdin
         // translation state.
         $code = 'zz-Test';
-        $dir = lang_path($code);
-        File::ensureDirectoryExists($dir);
-        File::put($dir.'/testgroup.php', "<?php\n\nreturn [\n    'empty' => '',\n    'filled' => 'Localized',\n];\n");
+        $dir = sys_get_temp_dir().'/pixelfed-localization-'.bin2hex(random_bytes(8));
+        File::ensureDirectoryExists($dir.'/'.$code);
+        File::put($dir.'/'.$code.'/testgroup.php', "<?php\n\nreturn [\n    'empty' => '',\n    'filled' => 'Localized',\n];\n");
 
         // Also ensure the fallback locale has real values for both keys.
-        $fallbackDir = lang_path('en-US');
+        $fallbackDir = $dir.'/en-US';
         File::ensureDirectoryExists($fallbackDir);
         $fallbackFile = $fallbackDir.'/testgroup.php';
-        $hadFallback = File::exists($fallbackFile);
         File::put($fallbackFile, "<?php\n\nreturn [\n    'empty' => 'English Empty',\n    'filled' => 'English Filled',\n];\n");
+        app('translation.loader')->addNamespace('localization-test', $dir);
 
         try {
             app()->setLocale($code);
 
             // Empty in target locale -> stripped -> falls back to en-US.
-            expect(__('testgroup.empty'))->toBe('English Empty')
+            expect(__('localization-test::testgroup.empty'))->toBe('English Empty')
                 // Present in target locale -> uses the target translation.
-                ->and(__('testgroup.filled'))->toBe('Localized');
+                ->and(__('localization-test::testgroup.filled'))->toBe('Localized');
         } finally {
             app()->setLocale('en-US');
             File::deleteDirectory($dir);
-            if (! $hadFallback) {
-                File::delete($fallbackFile);
-            }
         }
     });
 });

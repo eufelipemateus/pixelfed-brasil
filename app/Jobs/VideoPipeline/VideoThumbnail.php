@@ -98,7 +98,7 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
         // shorter than a second also can't be seeked to 1s, so fall back to frame 0.
         try {
             $t = explode('.', $name);
-            $t = $t[0].'_thumb.jpg';
+            $t = $t[0].'_thumb.jpeg';
             $i = count($path) - 1;
             $path[$i] = $t;
             $save = implode('/', $path);

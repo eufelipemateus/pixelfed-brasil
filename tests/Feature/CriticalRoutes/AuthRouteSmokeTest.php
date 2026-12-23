@@ -22,15 +22,16 @@ beforeEach(function () {
     $this->profile = $this->user->profile;
 });
 
-test('authenticated user homepage redirects to spa', function () {
+test('authenticated user homepage serves the spa', function () {
     $this->actingAs($this->user)
         ->get('/')
-        ->assertRedirect('/i/web');
+        ->assertOk()
+        ->assertViewIs('webui');
 });
 
 test('settings home page loads for authenticated user', function () {
     $this->actingAs($this->user)
-        ->get('/settings/home')
+        ->get('/settings')
         ->assertStatus(200);
 });
 
@@ -40,9 +41,9 @@ test('settings privacy page loads', function () {
         ->assertStatus(200);
 });
 
-test('settings security page requires password confirmation', function () {
+test('settings developers page requires password confirmation', function () {
     $this->actingAs($this->user)
-        ->get('/settings/security')
+        ->get('/settings/developers')
         ->assertRedirect(route('password.confirm'));
 });
 
@@ -61,53 +62,56 @@ test('discover page loads for authenticated user', function () {
 
 test('notifications page loads', function () {
     $this->actingAs($this->user)
-        ->get('/account/activity')
+        ->get('/notifications')
         ->assertStatus(200);
 });
 
 test('compose page loads', function () {
     $this->actingAs($this->user)
-        ->get('/i/compose')
+        ->get('/compose')
         ->assertStatus(200);
 });
 
-test('settings developers page requires password confirmation', function () {
+test('oauth clients endpoint requires password confirmation', function () {
     $this->actingAs($this->user)
-        ->get('/settings/applications')
-        ->assertRedirect(route('password.confirm'));
+        ->getJson('/oauth/clients')
+        ->assertStatus(423)
+        ->assertJsonPath('message', 'Password confirmation required.');
 });
 
 test('settings developers page loads after password confirmation', function () {
     $this->actingAs($this->user)
         ->withSession(['sudoMode' => time()])
-        ->get('/settings/applications')
+        ->get('/settings/developers')
         ->assertStatus(200);
 });
 
 test('oauth clients endpoint works for authenticated user', function () {
     $this->actingAs($this->user, 'web')
+        ->withSession(['sudoMode' => time()])
         ->getJson('/oauth/clients')
         ->assertOk();
 });
 
 test('oauth personal access tokens endpoint works', function () {
     $this->actingAs($this->user, 'web')
+        ->withSession(['sudoMode' => time()])
         ->getJson('/oauth/personal-access-tokens')
         ->assertOk();
 });
 
 test('direct messages page loads', function () {
     $this->actingAs($this->user)
-        ->get('/account/direct')
+        ->get('/messages')
         ->assertStatus(200);
 });
 
 test('unauthenticated user cannot access settings', function () {
-    $this->get('/settings/home')
+    $this->get('/settings')
         ->assertRedirect('/login');
 });
 
 test('unauthenticated user cannot access compose', function () {
-    $this->get('/i/compose')
-        ->assertStatus(403);
+    $this->get('/compose')
+        ->assertRedirect('/login');
 });

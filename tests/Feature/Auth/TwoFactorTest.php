@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Services\PendingLoginService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -59,30 +60,65 @@ it('renders the 2fa challenge page for a pending login', function () {
         ->assertOk();
 });
 
-it('renders the 2fa setup page behind password confirmation', function () {
+it('starts 2fa setup after confirming the password', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->withSession(['sudoMode' => time()])
-        ->get('/settings/security/2fa/setup')
-        ->assertOk();
+    Passport::actingAs($user, ['security:write']);
+
+    $response = $this->postJson('/api/v1.2/settings/security/two-factor/setup', ['password' => 'password'])
+        ->assertOk()
+        ->assertJsonStructure(['secret', 'otpauth_url', 'qr_code']);
+
+    expect($response->json('secret'))->not->toBeEmpty()
+        ->and($user->fresh()->{'2fa_secret'})->toBe($response->json('secret'))
+        ->and((bool) $user->fresh()->{'2fa_enabled'})->toBeFalse();
 });
 
-it('requires password confirmation to access 2fa setup', function () {
+it('requires a valid password to start 2fa setup', function (?string $password) {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->get('/settings/security/2fa/setup')
-        ->assertRedirect(route('password.confirm'));
-});
+    Passport::actingAs($user, ['security:write']);
 
-it('requires password confirmation to access 2fa recovery codes', function () {
-    $user = User::factory()->create();
+    $this->postJson('/api/v1.2/settings/security/two-factor/setup', $password === null ? [] : ['password' => $password])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('password')
+        ->assertJsonMissingPath('secret');
+
+    expect($user->fresh()->{'2fa_secret'})->toBeNull()
+        ->and((bool) $user->fresh()->{'2fa_enabled'})->toBeFalse();
+})->with(['missing password' => null, 'incorrect password' => 'wrong-password']);
+
+it('requires a valid password to access 2fa recovery codes', function (?string $password) {
+    $codes = ['existing-recovery-code'];
+    $user = User::factory()->create([
+        '2fa_enabled' => true,
+        '2fa_secret' => 'JBSWY3DPEHPK3PXP',
+        '2fa_backup_codes' => json_encode($codes),
+    ]);
     $user->refresh();
+    Passport::actingAs($user, ['security:write']);
 
-    $this->actingAs($user)
-        ->get('/settings/security/2fa/recovery-codes')
-        ->assertRedirect(route('password.confirm'));
+    $this->postJson('/api/v1.2/settings/security/two-factor/recovery-codes', $password === null ? [] : ['password' => $password])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('password')
+        ->assertJsonMissingPath('backup_codes');
+
+    expect(json_decode($user->fresh()->{'2fa_backup_codes'}, true))->toBe($codes);
+})->with(['missing password' => null, 'incorrect password' => 'wrong-password']);
+
+it('returns 2fa recovery codes after confirming the password', function () {
+    $codes = ['existing-recovery-code'];
+    $user = User::factory()->create([
+        '2fa_enabled' => true,
+        '2fa_secret' => 'JBSWY3DPEHPK3PXP',
+        '2fa_backup_codes' => json_encode($codes),
+    ])->refresh();
+    Passport::actingAs($user, ['security:write']);
+
+    $this->postJson('/api/v1.2/settings/security/two-factor/recovery-codes', ['password' => 'password'])
+        ->assertOk()
+        ->assertJsonPath('backup_codes', $codes)
+        ->assertJsonPath('two_factor.enabled', true);
 });

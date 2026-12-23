@@ -1,6 +1,5 @@
 <?php
 
-use AndreasElia\Analytics\Http\Middleware\Analytics;
 use App\Http\Middleware\RefreshSessionActivity;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Routing\Middleware\SubstituteBindings;
@@ -23,7 +22,7 @@ it('preserves local web middleware', function () {
     $web = middlewareGroups()['web'];
 
     expect($web)
-        ->toContain(Analytics::class)
+        ->not->toContain('AndreasElia\\Analytics\\Http\\Middleware\\Analytics')
         ->toContain(RefreshSessionActivity::class);
 });
 

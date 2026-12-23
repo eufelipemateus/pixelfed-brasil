@@ -3,5 +3,7 @@
 it('shows the login page', function () {
     $response = $this->get('login');
 
-    $response->assertSee('Forgot Password');
+    $response->assertOk()
+        ->assertSee(__('auth.forgot'))
+        ->assertSee(route('password.request'));
 });

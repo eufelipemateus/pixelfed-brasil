@@ -6,11 +6,13 @@ use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
 use App\Models\Media;
+use App\Models\MemberRole;
 use App\Models\Notification;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\UserFilter;
 use App\Services\DirectMessageService;
+use App\Services\MemberRoleService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Http;
@@ -99,15 +101,36 @@ describe('starting a conversation', function () {
         $this->postJson('/api/v1.1/direct/conversations', ['recipient_ids' => [$bob->profile_id]])->assertForbidden();
     });
 
-    it('makes new accounts wait', function () {
-        config(['instance.allow_new_account_dms' => false]);
-
+    it('refuses new accounts whose role does not allow direct messages', function () {
         $alice = dmLocalUser(attributes: ['created_at' => now()]);
         $bob = dmLocalUser();
 
         Passport::actingAs($alice, ['read', 'write']);
 
-        $this->postJson('/api/v1.1/direct/conversations', ['recipient_ids' => [$bob->profile_id]])->assertStatus(400);
+        $this->postJson('/api/v1.1/direct/conversations', ['recipient_ids' => [$bob->profile_id]])
+            ->assertForbidden()
+            ->assertJsonPath('error', 'Direct messages are not available on your account yet.');
+
+        expect(DmConversation::count())->toBe(0);
+    });
+
+    it('makes new accounts wait even when their role allows direct messages', function () {
+        config(['instance.allow_new_account_dms' => false]);
+
+        $alice = dmLocalUser(attributes: ['created_at' => now()]);
+        $bob = dmLocalUser();
+
+        $role = MemberRole::where('slug', 'new')->firstOrFail();
+        $role->update(['permissions' => [...$role->permissions, 'dm']]);
+        MemberRoleService::forget();
+
+        Passport::actingAs($alice, ['read', 'write']);
+
+        $this->postJson('/api/v1.1/direct/conversations', ['recipient_ids' => [$bob->profile_id]])
+            ->assertStatus(400)
+            ->assertJsonPath('error', 'You need to wait a bit before you can DM another account');
+
+        expect(DmConversation::count())->toBe(0);
     });
 
     it('requires the write scope', function () {

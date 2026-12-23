@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\StaffRole;
 use App\Models\User;
+use App\Services\Admin\StaffService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Laravel\Passport\Passport;
 
@@ -11,9 +13,9 @@ uses(LazilyRefreshDatabase::class);
 | Admin Access Security Tests
 |--------------------------------------------------------------------------
 |
-| These tests verify that non-admin users cannot access any admin
-| functionality through web or API routes. This is critical security
-| coverage that must pass before any deployment.
+| These tests verify that users without staff permissions cannot access
+| admin functionality through web or API routes, and that staff remain
+| limited by their granted areas and API scopes.
 |
 */
 
@@ -34,7 +36,7 @@ describe('web admin routes deny non-admin users', function () {
 
         $this->actingAs($user)
             ->withSession(['sudoMode' => time()])
-            ->get('/i/admin/users/show/1')
+            ->get('/i/admin/users/1')
             ->assertRedirect(config('app.url'));
     });
 
@@ -64,7 +66,7 @@ describe('web admin routes deny non-admin users', function () {
 
         $this->actingAs($user)
             ->withSession(['sudoMode' => time()])
-            ->get('/i/admin/instances')
+            ->get('/i/admin/servers')
             ->assertRedirect(config('app.url'));
     });
 
@@ -74,7 +76,7 @@ describe('web admin routes deny non-admin users', function () {
 
         $this->actingAs($user)
             ->withSession(['sudoMode' => time()])
-            ->get('/i/admin/curated-onboarding/home')
+            ->get('/i/admin/onboarding')
             ->assertRedirect(config('app.url'));
     });
 });
@@ -85,8 +87,8 @@ describe('API admin routes deny non-admin users', function () {
         $user->refresh();
         Passport::actingAs($user, ['admin:read']);
 
-        $this->getJson('/api/admin/stats')
-            ->assertNotFound();
+        $this->getJson('/api/v1.2/admin/overview')
+            ->assertForbidden();
     });
 
     it('blocks non-admin from admin users list API', function () {
@@ -94,8 +96,8 @@ describe('API admin routes deny non-admin users', function () {
         $user->refresh();
         Passport::actingAs($user, ['admin:read']);
 
-        $this->getJson('/api/admin/users/list')
-            ->assertNotFound();
+        $this->getJson('/api/v1.2/admin/users')
+            ->assertForbidden();
     });
 
     it('blocks non-admin from admin config API', function () {
@@ -103,8 +105,8 @@ describe('API admin routes deny non-admin users', function () {
         $user->refresh();
         Passport::actingAs($user, ['admin:read']);
 
-        $this->getJson('/api/admin/config')
-            ->assertNotFound();
+        $this->getJson('/api/v1.2/admin/settings')
+            ->assertForbidden();
     });
 
     it('blocks non-admin from admin instances API', function () {
@@ -112,8 +114,8 @@ describe('API admin routes deny non-admin users', function () {
         $user->refresh();
         Passport::actingAs($user, ['admin:read']);
 
-        $this->getJson('/api/admin/instances/list')
-            ->assertNotFound();
+        $this->getJson('/api/v1.2/admin/servers')
+            ->assertForbidden();
     });
 
     it('blocks non-admin from admin reports API', function () {
@@ -121,8 +123,8 @@ describe('API admin routes deny non-admin users', function () {
         $user->refresh();
         Passport::actingAs($user, ['admin:read']);
 
-        $this->getJson('/api/admin/mod-reports/list')
-            ->assertNotFound();
+        $this->getJson('/api/v1.2/admin/reports')
+            ->assertForbidden();
     });
 
     it('blocks non-admin from v1 admin domain blocks', function () {
@@ -138,18 +140,18 @@ describe('API admin routes deny non-admin users', function () {
         $user = User::factory()->create(['is_admin' => false]);
         $user->refresh();
 
-        $this->actingAs($user)
-            ->getJson('/i/admin/api/stats')
-            ->assertRedirect(config('app.url'));
+        Passport::actingAs($user, ['admin:read']);
+
+        $this->getJson('/api/v1.2/admin/counts')->assertForbidden();
     });
 
     it('blocks non-admin from admin settings fetch', function () {
         $user = User::factory()->create(['is_admin' => false]);
         $user->refresh();
 
-        $this->actingAs($user)
-            ->getJson('/i/admin/api/settings/fetch')
-            ->assertRedirect(config('app.url'));
+        Passport::actingAs($user, ['admin:read']);
+
+        $this->getJson('/api/v1.2/admin/settings')->assertForbidden();
     });
 });
 
@@ -158,6 +160,11 @@ describe('admin write operations deny non-admin users', function () {
         $user = User::factory()->create(['is_admin' => false]);
         $user->refresh();
         Passport::actingAs($user, ['admin:write']);
+
+        $target = User::factory()->create(['is_admin' => false])->refresh();
+        $this->postJson('/api/v1.2/admin/users/'.$target->id.'/action', ['action' => 'suspend'])
+            ->assertForbidden();
+        expect($target->fresh()->status)->toBeNull();
 
         $this->postJson('/api/v1/admin/domain_blocks', [
             'domain' => 'evil.example.com',
@@ -176,13 +183,11 @@ describe('admin write operations deny non-admin users', function () {
 
 describe('unauthenticated admin access', function () {
     it('redirects unauthenticated users from admin dashboard', function () {
-        $response = $this->get('/i/admin/dashboard');
-        // Should redirect to login (may go via password confirm)
-        $response->assertRedirect();
+        $this->get('/i/admin/dashboard')->assertRedirect('/login');
     });
 
     it('returns 401 for unauthenticated admin API requests', function () {
-        $this->getJson('/api/admin/stats')
+        $this->getJson('/api/v1.2/admin/overview')
             ->assertUnauthorized();
     });
 
@@ -208,7 +213,7 @@ describe('admin access granted to admin users', function () {
         $admin->refresh();
         Passport::actingAs($admin, ['admin:read']);
 
-        $this->getJson('/api/admin/stats')
+        $this->getJson('/api/v1.2/admin/overview')
             ->assertOk();
     });
 
@@ -230,7 +235,7 @@ describe('admin access granted to admin users', function () {
         $admin->refresh();
         Passport::actingAs($admin, ['admin:read']);
 
-        $this->getJson('/api/admin/users/list')
+        $this->getJson('/api/v1.2/admin/users')
             ->assertOk();
     });
 
@@ -241,5 +246,47 @@ describe('admin access granted to admin users', function () {
 
         $this->getJson('/api/v1/admin/domain_blocks')
             ->assertOk();
+    });
+});
+
+describe('admin API scopes and staff permissions', function () {
+    it('requires the read scope even for admins', function () {
+        $admin = User::factory()->admin()->create()->refresh();
+        Passport::actingAs($admin, ['admin:write']);
+
+        $this->getJson('/api/v1.2/admin/users')->assertForbidden();
+
+        Passport::actingAs($admin, ['admin:read']);
+        $this->getJson('/api/v1.2/admin/users')->assertOk();
+    });
+
+    it('requires the write scope before changing a user', function () {
+        $admin = User::factory()->admin()->create()->refresh();
+        $target = User::factory()->create(['email_verified_at' => null])->refresh();
+        Passport::actingAs($admin, ['admin:read']);
+
+        $this->postJson('/api/v1.2/admin/users/'.$target->id.'/action', ['action' => 'verify_email'])
+            ->assertForbidden();
+        expect($target->fresh()->email_verified_at)->toBeNull();
+
+        Passport::actingAs($admin, ['admin:read', 'admin:write']);
+        $this->postJson('/api/v1.2/admin/users/'.$target->id.'/action', ['action' => 'verify_email'])
+            ->assertOk();
+        expect($target->fresh()->email_verified_at)->not->toBeNull();
+    });
+
+    it('limits staff to the granted areas even with both API scopes', function () {
+        $staff = User::factory()->create(['is_admin' => false])->refresh();
+        $role = StaffRole::create(['name' => 'User viewer', 'slug' => 'user-viewer', 'permissions' => ['users.view']]);
+        $role->users()->attach($staff);
+        StaffService::forget($staff->id);
+        Passport::actingAs($staff, ['admin:read', 'admin:write']);
+
+        $target = User::factory()->create(['email_verified_at' => null])->refresh();
+        $this->getJson('/api/v1.2/admin/users/'.$target->id)->assertOk();
+        $this->getJson('/api/v1.2/admin/settings')->assertForbidden();
+        $this->postJson('/api/v1.2/admin/users/'.$target->id.'/action', ['action' => 'verify_email'])
+            ->assertForbidden();
+        expect($target->fresh()->email_verified_at)->toBeNull();
     });
 });

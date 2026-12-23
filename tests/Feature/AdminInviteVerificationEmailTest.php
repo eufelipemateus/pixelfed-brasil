@@ -4,6 +4,7 @@ use App\Mail\ConfirmEmail;
 use App\Models\AdminInvite;
 use App\Models\EmailVerification;
 use App\Models\User;
+use App\Services\PendingLoginService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Mail;
@@ -16,10 +17,9 @@ uses(LazilyRefreshDatabase::class);
 |--------------------------------------------------------------------------
 |
 | When an admin invite requires verification (skip_email_verification = false),
-| apiRegister must send a verification email during the first session (mirroring
-| RegisterController / the login flow), instead of leaving the user unverified
-| with no email and only hitting the verification gate at next login. When the
-| invite skips verification, the user is auto-verified and no email is sent.
+| apiRegister must send a verification email and keep the login pending until
+| the email is verified. When the invite skips verification, the user is
+| auto-verified and authenticated, and no email is sent.
 |
 */
 
@@ -51,19 +51,23 @@ it('sends a verification email when the invite requires verification', function 
             'email' => 'invited.admininvite@gmail.com',
             'password' => 'SecurePass123!',
             'password_confirm' => 'SecurePass123!',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('login', ['step' => PendingLoginService::STEP_VERIFY]))
+        ->assertSessionHas(PendingLoginService::SESSION_KEY.'.step', PendingLoginService::STEP_VERIFY);
 
     $user = User::where('email', 'invited.admininvite@gmail.com')->first();
 
     expect($user)->not->toBeNull()
         ->and($user->email_verified_at)->toBeNull();
 
+    $this->assertGuest();
+    expect(session(PendingLoginService::SESSION_KEY.'.user_id'))->toBe($user->id);
+
     // A verification row + email were produced for the new address.
     expect(
         EmailVerification::where('user_id', $user->id)->where('email', $user->email)->exists()
     )->toBeTrue();
 
-    Mail::assertSent(ConfirmEmail::class);
+    Mail::assertSent(ConfirmEmail::class, fn (ConfirmEmail $mail) => $mail->hasTo($user->email));
 });
 
 it('auto-verifies and sends no email when the invite skips verification', function () {
@@ -85,6 +89,9 @@ it('auto-verifies and sends no email when the invite skips verification', functi
 
     expect($user)->not->toBeNull()
         ->and($user->email_verified_at)->not->toBeNull();
+
+    $this->assertAuthenticatedAs($user);
+    expect(session(PendingLoginService::SESSION_KEY))->toBeNull();
 
     expect(EmailVerification::where('user_id', $user->id)->exists())->toBeFalse();
     Mail::assertNothingSent();

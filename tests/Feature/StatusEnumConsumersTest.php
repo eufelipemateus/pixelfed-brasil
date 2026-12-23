@@ -50,7 +50,7 @@ it('shows the linked user status in the profile diagnostic command', function ()
         ->assertSuccessful();
 });
 
-it('shows enum statuses when scanning blocked registrations', function () {
+it('shows nullable string statuses when scanning blocked registrations', function () {
     RegistrationBlockService::store('ip', 'exact', '203.0.113.8');
     User::factory()->create(['app_register_ip' => '203.0.113.8']);
     User::factory()->create([
@@ -74,8 +74,8 @@ it('serializes user and profile statuses as database values', function () {
             $model->refresh();
 
             expect($model->status)->toBe($status);
-            expect($model->toArray()['status'])->toBe($status->value());
-            expect(json_decode(json_encode($model), true)['status'])->toBe($status->value());
+            expect($model->toArray()['status'])->toBe($status);
+            expect(json_decode(json_encode($model), true)['status'])->toBe($status);
         }
     }
 });

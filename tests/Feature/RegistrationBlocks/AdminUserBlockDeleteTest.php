@@ -39,7 +39,9 @@ function ubdSpammer(array $attrs = []): User
 
 function ubdBlockDelete($test, User $actor, User $target)
 {
-    return $test->actingAs($actor)->postJson('/i/admin/users/block-delete/'.$target->id);
+    actingAsAdminApi($actor);
+
+    return $test->postJson('/api/v1.2/admin/users/'.$target->id.'/action', ['action' => 'block_delete']);
 }
 
 it('blocks the signup ip and username and deletes the account', function () {
@@ -47,10 +49,12 @@ it('blocks the signup ip and username and deletes the account', function () {
 
     ubdBlockDelete($this, ubdAdmin(), $spammer)
         ->assertOk()
-        ->assertJson(['ip' => '203.0.113.77', 'username' => 'casinodeals', 'blocked' => ['ip', 'username']]);
+        ->assertJson(['id' => (string) $spammer->id, 'username' => 'casinodeals', 'status' => 'deleting'])
+        ->assertJsonPath('signup.ip', '203.0.113.77');
 
     expect(RegistrationBlockService::ipBlocked('203.0.113.77', false))->toBeTrue();
     expect(RegistrationBlockService::usernameBlocked('casinodeals', false))->toBeTrue();
+    expect(RegistrationBlock::count())->toBe(2);
     expect($spammer->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
     expect($spammer->profile->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
     Queue::assertPushed(DeleteAccountPipeline::class);
@@ -62,9 +66,11 @@ it('does not duplicate rules that already cover the account', function () {
 
     ubdBlockDelete($this, ubdAdmin(), $spammer)
         ->assertOk()
-        ->assertJson(['blocked' => ['username']]);
+        ->assertJsonPath('status', 'deleting');
 
     expect(RegistrationBlock::where('type', 'ip')->count())->toBe(1);
+    expect(RegistrationBlock::where('type', 'ip')->value('pattern'))->toBe('203.0.113.0/24');
+    expect(RegistrationBlockService::usernameBlocked('casinodeals', false))->toBeTrue();
     expect($spammer->fresh()->status)->toBe(StatusEnums::DELETE_QUEUE);
 });
 
@@ -93,7 +99,7 @@ it('refuses when account deletion is disabled', function () {
 it('refuses admin accounts', function () {
     $other = ubdSpammer(['is_admin' => true]);
 
-    ubdBlockDelete($this, ubdAdmin(), $other)->assertStatus(422);
+    ubdBlockDelete($this, ubdAdmin(), $other)->assertForbidden();
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($other->fresh()->status)->toBe(StatusEnums::ACTIVE);
@@ -112,8 +118,9 @@ it('does not let non admins use it', function () {
     $user = User::factory()->create(['is_admin' => false]);
     $user->refresh();
 
-    ubdBlockDelete($this, $user, $spammer);
+    ubdBlockDelete($this, $user, $spammer)->assertForbidden();
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($spammer->fresh()->status)->toBe(StatusEnums::ACTIVE);
+    Queue::assertNotPushed(DeleteAccountPipeline::class);
 });

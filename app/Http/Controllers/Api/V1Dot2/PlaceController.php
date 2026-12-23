@@ -231,8 +231,8 @@ class PlaceController extends Controller
         return $place;
     }
 
-    protected function json(mixed $data): JsonResponse
+    protected function json(mixed $data, int $status = 200): JsonResponse
     {
-        return response()->json($data, 200, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return response()->json($data, $status, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 }

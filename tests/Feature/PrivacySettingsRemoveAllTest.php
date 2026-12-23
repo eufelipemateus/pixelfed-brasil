@@ -6,12 +6,13 @@ use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
 /*
 |--------------------------------------------------------------------------
-| POST /settings/privacy/account — remove-all
+| POST /api/v1.2/settings/privacy/private — remove-all
 |--------------------------------------------------------------------------
 |
 | The "Remove existing followers" option must delete every follower (across
@@ -45,13 +46,13 @@ describe('remove-all', function () {
 
         expect(Follower::whereFollowingId($profile->id)->count())->toBe($followerCount);
 
-        $this->actingAs($user)
-            ->withSession(['sudoMode' => time()])
-            ->post(route('settings.privacy.account'), [
-                'mode' => 'remove-all',
-                'duration' => 60,
-            ])
-            ->assertOk();
+        Passport::actingAs($user, ['write']);
+        $this->postJson('/api/v1.2/settings/privacy/private', [
+            'mode' => 'remove-all',
+            'duration' => 60,
+            'password' => 'password',
+        ])
+            ->assertOk()->assertJsonPath('is_private', true)->assertJsonPath('is_suggestable', false);
 
         // A job per removed follower, across all chunks (not just the first 100).
         Queue::assertPushed(FeedUnfollowPipeline::class, $followerCount);
@@ -65,7 +66,7 @@ describe('remove-all', function () {
             ->and((bool) $profile->is_suggestable)->toBeFalse();
     });
 
-    it('requires password confirmation (dangerzone) before removing followers', function () {
+    it('requires password confirmation before removing followers', function () {
         $user = User::factory()->create();
         $user->refresh();
         $profile = $user->profile;
@@ -77,14 +78,13 @@ describe('remove-all', function () {
             'local_profile' => true,
         ]);
 
-        // No confirmed-password session: dangerzone must redirect to the confirm
-        // page and the destructive action must not run.
-        $this->actingAs($user)
-            ->post(route('settings.privacy.account'), [
-                'mode' => 'remove-all',
-                'duration' => 60,
-            ])
-            ->assertRedirect(route('password.confirm'));
+        // A token alone must not authorize the destructive action.
+        Passport::actingAs($user, ['write']);
+        $this->postJson('/api/v1.2/settings/privacy/private', [
+            'mode' => 'remove-all',
+            'duration' => 60,
+        ])
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
 
         expect(Follower::whereFollowingId($profile->id)->count())->toBe(1);
         $profile->refresh();

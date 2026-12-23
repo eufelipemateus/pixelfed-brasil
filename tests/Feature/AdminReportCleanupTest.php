@@ -53,9 +53,9 @@ function arcStatusReport(User $reporter, ?Profile $author = null): array
 
 function arcPost($test, User $actor, string $uri, array $data = [])
 {
-    return $test->actingAs($actor)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->postJson($uri, $data);
+    actingAsAdminApi($actor);
+
+    return $test->postJson($uri, $data);
 }
 
 it('closes open reports whose post was deleted', function () {
@@ -67,7 +67,7 @@ it('closes open reports whose post was deleted', function () {
     Status::whereKey($softDeleted->id)->update(['deleted_at' => now()]);
     Status::whereKey($gone->id)->forceDelete();
 
-    arcPost($this, arcAdmin(), '/i/admin/api/reports/cleanup')
+    arcPost($this, arcAdmin(), '/api/v1.2/admin/reports/cleanup')
         ->assertOk()
         ->assertJson(['closed' => 2]);
 
@@ -90,7 +90,7 @@ it('closes open reports whose account was deleted or suspended', function () {
     $missingReport = arcReport($reporter, 987654321, Profile::class, 987654321);
     $activeReport = arcReport($reporter, $active->profile_id, Profile::class, $active->profile_id);
 
-    arcPost($this, arcAdmin(), '/i/admin/api/reports/cleanup')
+    arcPost($this, arcAdmin(), '/api/v1.2/admin/reports/cleanup')
         ->assertOk()
         ->assertJson(['closed' => 3]);
 
@@ -113,7 +113,7 @@ it('closes open reports against banned remote accounts and banned instances', fu
     $instanceReport = arcReport($reporter, $onBannedInstance->id, Profile::class, $onBannedInstance->id);
     $remoteReport = arcReport($reporter, $remote->id, Profile::class, $remote->id);
 
-    arcPost($this, arcAdmin(), '/i/admin/api/reports/cleanup')
+    arcPost($this, arcAdmin(), '/api/v1.2/admin/reports/cleanup')
         ->assertOk()
         ->assertJson(['closed' => 2]);
 
@@ -129,7 +129,7 @@ it('closes open reports whose story or direct message no longer exists', functio
     $storyReport = arcReport($reporter, 123450001, Story::class, $author->profile_id);
     $dmReport = arcReport($reporter, 123450002, DmMessage::class, $author->profile_id);
 
-    arcPost($this, arcAdmin(), '/i/admin/api/reports/cleanup')
+    arcPost($this, arcAdmin(), '/api/v1.2/admin/reports/cleanup')
         ->assertOk()
         ->assertJson(['closed' => 2]);
 
@@ -148,12 +148,15 @@ it('leaves closed reports alone and previews the same count', function () {
 
     $admin = arcAdmin();
 
-    $this->actingAs($admin)
-        ->getJson('/i/admin/api/reports/cleanup')
+    actingAsAdminApi($admin);
+
+    $this->getJson('/api/v1.2/admin/reports/cleanup')
         ->assertOk()
         ->assertJson(['count' => 1]);
 
-    arcPost($this, $admin, '/i/admin/api/reports/cleanup')->assertJson(['closed' => 1]);
+    expect($report->fresh()->admin_seen)->toBeNull();
+
+    arcPost($this, $admin, '/api/v1.2/admin/reports/cleanup')->assertOk()->assertJson(['closed' => 1]);
 
     expect($report->fresh()->admin_seen)->not->toBeNull();
     expect($closedReport->fresh()->admin_seen->equalTo($seen))->toBeTrue();
@@ -167,7 +170,7 @@ it('closes every open report by the reporter of a report', function () {
     [, $second] = arcStatusReport($spamReporter);
     [, $other] = arcStatusReport($otherReporter);
 
-    arcPost($this, arcAdmin(), '/i/admin/api/reports/close-by-reporter', ['id' => $first->id])
+    arcPost($this, arcAdmin(), '/api/v1.2/admin/reports/'.$first->id.'/close-reporter')
         ->assertOk()
         ->assertJson(['closed' => 2, 'reporter' => $spamReporter->username]);
 
@@ -183,8 +186,8 @@ it('does not let non admins clean up or close reports', function () {
     Status::whereKey($status->id)->forceDelete();
     $user = arcUser();
 
-    arcPost($this, $user, '/i/admin/api/reports/cleanup');
-    arcPost($this, $user, '/i/admin/api/reports/close-by-reporter', ['id' => $report->id]);
+    arcPost($this, $user, '/api/v1.2/admin/reports/cleanup')->assertForbidden();
+    arcPost($this, $user, '/api/v1.2/admin/reports/'.$report->id.'/close-reporter')->assertForbidden();
 
     expect($report->fresh()->admin_seen)->toBeNull();
 });

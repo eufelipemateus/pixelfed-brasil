@@ -121,6 +121,8 @@ it('refuses a shared location in another country', function () {
     $this->postJson('/api/v1.2/places', ['name' => 'Elsewhere', 'country_code' => 'CA', 'admin1_code' => '01', 'lat' => 39.9, 'lng' => -83.1])
         ->assertStatus(422)
         ->assertJsonPath('message', 'That location is not in Canada.');
+
+    expect(Place::query()->where('source', Place::COMMUNITY)->exists())->toBeFalse();
 });
 
 it('points people to a place that already exists', function () {
@@ -164,6 +166,8 @@ it('limits how many places one person can have waiting', function () {
     }
 
     $this->postJson('/api/v1.2/places', ['name' => 'One more', 'country_code' => 'CA', 'admin1_code' => '01'])->assertStatus(429);
+
+    expect(CommunityPlaceService::pendingCount((int) $user->profile_id))->toBe(CommunityPlaceService::PENDING_LIMIT);
 });
 
 it('shows a pending place in search only to the person who added it', function () {
@@ -217,6 +221,8 @@ it('takes edit suggestions, one open suggestion per person', function () {
     cpUser();
 
     $this->postJson('/api/v1.2/places/2/suggestions', ['name' => 'Beaverlodge'])->assertStatus(422);
+    expect(PlaceSuggestion::query()->exists())->toBeFalse();
+
     $this->postJson('/api/v1.2/places/2/suggestions', ['name' => 'Beaverlodge Town'])->assertCreated();
     $this->postJson('/api/v1.2/places/2/suggestions', ['country_code' => 'CA', 'admin1_code' => '08', 'note' => 'It moved'])->assertCreated();
 

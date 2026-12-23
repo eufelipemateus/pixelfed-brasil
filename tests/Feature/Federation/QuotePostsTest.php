@@ -730,16 +730,13 @@ describe('settings', function () {
     it('saves the account default from the privacy page', function () {
         $user = quoteLocalUser();
 
-        $this->actingAs($user)
-            ->get('/settings/privacy')
+        Passport::actingAs($user, ['read', 'write']);
+        $this->getJson('/api/v1.2/settings/privacy')
             ->assertOk()
-            ->assertSee('Who can quote your posts');
+            ->assertJsonPath('can_quote', 'everyone');
 
-        // A fresh model, the GET above decorates the cached settings
-        // relation with view-only attributes that must not be saved.
-        $this->actingAs($user->fresh())
-            ->post('/settings/privacy', ['can_quote' => 'followers'])
-            ->assertRedirect();
+        $this->putJson('/api/v1.2/settings/privacy', ['can_quote' => 'followers'])
+            ->assertOk()->assertJsonPath('can_quote', 'followers');
 
         expect($user->settings()->first()->can_quote)->toBe('followers')
             ->and(QuoteService::accountPolicy($user->profile))->toBe('followers');
@@ -752,14 +749,15 @@ describe('settings', function () {
 
         $auth = QuoteService::authorize($status, $bob, $bob->remote_url.'/statuses/1');
 
-        $this->actingAs($user)
-            ->get('/settings/privacy/quotes')
+        Passport::actingAs($user, ['read', 'write']);
+        $this->getJson('/api/v1.2/settings/privacy/quotes')
             ->assertOk()
-            ->assertSee($bob->remote_url.'/statuses/1');
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', (string) $auth->id)
+            ->assertJsonPath('0.quote_url', $bob->remote_url.'/statuses/1');
 
-        $this->actingAs($user)
-            ->post('/settings/privacy/quotes', ['id' => $auth->id])
-            ->assertRedirect();
+        $this->deleteJson('/api/v1.2/settings/privacy/quotes/'.$auth->id)
+            ->assertOk()->assertJson(['id' => (string) $auth->id, 'revoked' => true]);
 
         expect($auth->fresh()->isRevoked())->toBeTrue();
 
@@ -774,8 +772,8 @@ describe('settings', function () {
 
         $auth = QuoteService::authorize($status, $bob, $bob->remote_url.'/statuses/1');
 
-        $this->actingAs($stranger)
-            ->post('/settings/privacy/quotes', ['id' => $auth->id])
+        Passport::actingAs($stranger, ['write']);
+        $this->deleteJson('/api/v1.2/settings/privacy/quotes/'.$auth->id)
             ->assertNotFound();
 
         expect($auth->fresh()->isApproved())->toBeTrue();

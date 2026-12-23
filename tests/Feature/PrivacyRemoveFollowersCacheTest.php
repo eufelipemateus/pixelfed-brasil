@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\FollowerService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -43,10 +44,9 @@ function warmedFollower(Profile $target): Profile
 
 function goPrivate(User $user, string $mode): void
 {
-    test()->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post(route('settings.privacy.account'), ['mode' => $mode, 'duration' => 60])
-        ->assertOk();
+    Passport::actingAs($user, ['read', 'write']);
+    test()->postJson('/api/v1.2/settings/privacy/private', ['mode' => $mode, 'duration' => 60, 'password' => 'password'])
+        ->assertOk()->assertJsonPath('is_private', true)->assertJsonPath('is_suggestable', false);
 }
 
 it('evicts a removed follower from FollowerService::follows on remove-all', function () {

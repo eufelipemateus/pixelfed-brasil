@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 
 uses(LazilyRefreshDatabase::class);
 
-it('renders applicant supplied text outside of the vue template on the admin review page', function () {
+it('keeps applicant supplied text in JSON outside of the admin review page template', function () {
     $admin = User::factory()->create(['is_admin' => true]);
     $admin->refresh();
 
@@ -17,19 +17,19 @@ it('renders applicant supplied text outside of the vue template on the admin rev
     $record->email_verified_at = now();
     $record->save();
 
-    $response = $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/i/admin/curated-onboarding/show/'.$record->id)
-        ->assertOk();
+    $this->actingAs($admin)
+        ->get('/i/admin/onboarding?id='.$record->id)
+        ->assertOk()
+        ->assertViewIs('webui')
+        ->assertDontSee($record->reason_to_join, false)
+        ->assertDontSee($record->reason_to_join)
+        ->assertDontSee('_c.constructor', false);
 
-    $html = $response->getContent();
-    $start = strpos($html, '<div class="col-12 col-md-4" v-pre>');
+    actingAsAdminApi($admin);
 
-    expect($start)->not->toBeFalse();
-
-    $reasonAt = strpos($html, '{{_c.constructor(&#039;alert(document.domain)&#039;)()}}');
-
-    expect($reasonAt)->not->toBeFalse()
-        ->and($reasonAt)->toBeGreaterThan($start)
-        ->and(strpos($html, '<div class="col-12 col-md-8">', $start))->toBeGreaterThan($reasonAt);
+    $this->getJson('/api/v1.2/admin/onboarding/'.$record->id)
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/json')
+        ->assertJsonPath('id', (string) $record->id)
+        ->assertJsonPath('answer', $record->reason_to_join);
 });

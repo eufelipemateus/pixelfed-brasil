@@ -232,9 +232,9 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         Report::whereProfileId($pid)->orWhere('reported_profile_id', $pid)->forceDelete();
 
         // Delete profile
-        $storedProfile = Profile::withTrashed()->findOrFail($profile->id);
+        $storedProfile = Profile::withTrashed()->find($profile->id);
         ActorKeyService::forgetRemote($pid);
-        if (! $storedProfile->trashed()) {
+        if ($storedProfile && ! $storedProfile->trashed()) {
             $storedProfile->delete();
         }
 

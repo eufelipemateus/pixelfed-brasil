@@ -15,7 +15,8 @@ uses(LazilyRefreshDatabase::class);
 it('renders the login page', function () {
     $this->get('/login')
         ->assertOk()
-        ->assertSee('Forgot Password');
+        ->assertSee(__('auth.forgot'))
+        ->assertSee(route('password.request'));
 });
 
 it('authenticates a user with valid credentials', function () {
@@ -26,7 +27,7 @@ it('authenticates a user with valid credentials', function () {
     $this->post('/login', [
         'email' => $user->email,
         'password' => 'correct-password',
-    ])->assertRedirect('/i/web');
+    ])->assertRedirect('/');
 
     $this->assertAuthenticatedAs($user);
 });

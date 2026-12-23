@@ -10,6 +10,7 @@ use App\Services\AccountService;
 use App\Services\BookmarkService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
+use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\NetworkTimelineService;
 use App\Services\PublicTimelineService;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Cache;
 use League\Fractal;
 use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use League\Fractal\Serializer\ArraySerializer;
-use App\Services\InstanceService;
+
 class PublicApiController extends Controller
 {
     protected $fractal;

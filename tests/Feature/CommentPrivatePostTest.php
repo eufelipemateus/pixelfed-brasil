@@ -5,6 +5,7 @@ use App\Models\Status;
 use App\Models\User;
 use App\Services\FollowerService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -13,9 +14,8 @@ uses(LazilyRefreshDatabase::class);
 | Comment on Private Post - Access Control Tests
 |--------------------------------------------------------------------------
 |
-| Regression tests for the FollowerService import in CommentController.
 | Ensures that non-followers are denied and followers are allowed to
-| comment on private posts via POST /i/comment.
+| comment on private posts via the API used by the SPA.
 |
 */
 
@@ -31,12 +31,15 @@ describe('commenting on private posts', function () {
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->actingAs($commenter)
-            ->post('/i/comment', [
-                'item' => $status->id,
-                'comment' => 'This should be denied',
-            ])
+        Passport::actingAs($commenter, ['write']);
+
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => $status->id,
+            'status' => 'This should be denied',
+        ])
             ->assertNotFound();
+
+        $this->assertDatabaseMissing('statuses', ['in_reply_to_id' => $status->id]);
     });
 
     it('allows a follower to comment on a private post', function () {
@@ -57,12 +60,22 @@ describe('commenting on private posts', function () {
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->actingAs($commenter)
-            ->post('/i/comment', [
-                'item' => $status->id,
-                'comment' => 'This should be allowed',
-            ])
-            ->assertStatus(302);
+        Passport::actingAs($commenter, ['write']);
+
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => $status->id,
+            'status' => 'This should be allowed',
+        ])
+            ->assertOk()
+            ->assertJsonPath('in_reply_to_id', (string) $status->id)
+            ->assertJsonPath('visibility', 'private');
+
+        $this->assertDatabaseHas('statuses', [
+            'in_reply_to_id' => $status->id,
+            'profile_id' => $commenter->profile_id,
+            'caption' => 'This should be allowed',
+            'scope' => 'private',
+        ]);
     });
 
     it('allows the post owner to comment on their own private post', function () {
@@ -73,12 +86,22 @@ describe('commenting on private posts', function () {
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->actingAs($owner)
-            ->post('/i/comment', [
-                'item' => $status->id,
-                'comment' => 'Owner commenting on own post',
-            ])
-            ->assertStatus(302);
+        Passport::actingAs($owner, ['write']);
+
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => $status->id,
+            'status' => 'Owner commenting on own post',
+        ])
+            ->assertOk()
+            ->assertJsonPath('in_reply_to_id', (string) $status->id)
+            ->assertJsonPath('visibility', 'private');
+
+        $this->assertDatabaseHas('statuses', [
+            'in_reply_to_id' => $status->id,
+            'profile_id' => $owner->profile_id,
+            'caption' => 'Owner commenting on own post',
+            'scope' => 'private',
+        ]);
     });
 
     it('denies unauthenticated users from commenting', function () {
@@ -89,9 +112,11 @@ describe('commenting on private posts', function () {
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->post('/i/comment', [
-            'item' => $status->id,
-            'comment' => 'Anonymous comment',
-        ])->assertForbidden();
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => $status->id,
+            'status' => 'Anonymous comment',
+        ])->assertUnauthorized();
+
+        $this->assertDatabaseMissing('statuses', ['in_reply_to_id' => $status->id]);
     });
 });

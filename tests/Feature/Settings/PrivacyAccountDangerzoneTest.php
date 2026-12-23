@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Passport\TransientToken;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -18,27 +19,39 @@ beforeEach(function () {
 | Privacy "make account private" dangerzone round-trip
 |--------------------------------------------------------------------------
 |
-| The modal posts via axios (X-Requested-With + JSON Accept), so a stale
-| password confirmation yields a 423 JSON RequirePassword response, not a
-| 302. The frontend handles 423 by routing to password.confirm with a
-| redirect param, and confirmPassword must honor that param so the user
-| round-trips back after confirming.
+| The privacy API requires the current password in the request. A prior
+| sudo session must not authorize the operation by itself. The legacy sudo
+| screen still supports safe return URLs for its remaining callers.
 |
 */
 
-it('returns 423 JSON for the XHR privacy request when password is unconfirmed', function () {
+it('rejects a privacy request without a password even with a confirmed session', function () {
     $user = User::factory()->create();
     $user->refresh();
+    $confirmedAt = time();
+    $origin = config('app.url');
+    $port = parse_url($origin, PHP_URL_PORT);
+    config(['sanctum.stateful' => [parse_url($origin, PHP_URL_HOST).($port ? ':'.$port : '')]]);
 
-    $this->actingAs($user)
-        ->withHeader('X-Requested-With', 'XMLHttpRequest')
-        ->withHeader('Accept', 'application/json, text/plain, */*')
-        ->post(route('settings.privacy.account'), [
+    $response = $this->actingAs($user, 'web')
+        ->withHeader('Origin', $origin)
+        ->withSession(['auth.password_confirmed_at' => $confirmedAt, 'sudoMode' => $confirmedAt])
+        ->postJson('/api/v1.2/settings/privacy/private', [
             'mode' => 'remove-all',
             'duration' => 60,
         ])
-        ->assertStatus(423)
-        ->assertJson(['message' => 'Password confirmation required.']);
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('password');
+
+    $request = $response->baseRequest;
+    expect($request->hasSession())->toBeTrue()
+        ->and($request->attributes->get('sanctum'))->toBeTrue()
+        ->and($request->user()->id)->toBe($user->id)
+        ->and($request->user()->token())->toBeInstanceOf(TransientToken::class)
+        ->and($request->session()->get('auth.password_confirmed_at'))->toBe($confirmedAt)
+        ->and($request->session()->get('sudoMode'))->toBe($confirmedAt);
+
+    expect((bool) $user->profile->fresh()->is_private)->toBeFalse();
 });
 
 it('honors a same-origin redirect param through the password confirmation round-trip', function () {

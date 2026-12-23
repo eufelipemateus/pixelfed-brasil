@@ -4,6 +4,7 @@ use App\Models\Report;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -24,45 +25,62 @@ describe('report submission', function () {
             'type' => 'photo',
         ]);
 
-        $this->actingAs($user)
-            ->postJson('/i/report', [
-                'report' => 'spam',
-                'type' => 'post',
-                'id' => $status->id,
-                'msg' => 'This is spam content',
-            ])
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson('/api/v1.1/report', [
+            'report_type' => 'spam',
+            'object_type' => 'post',
+            'object_id' => $status->id,
+            'message' => 'This is spam content',
+        ])
             ->assertOk();
 
-        expect(Report::where('profile_id', $user->profile_id)->exists())->toBeTrue();
+        $this->assertDatabaseHas('reports', [
+            'profile_id' => $user->profile_id,
+            'object_id' => $status->id,
+            'object_type' => Status::class,
+            'type' => 'spam',
+            'message' => 'This is spam content',
+        ]);
     });
 
     it('rejects report with invalid type', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/report', [
-                'report' => 'invalid_type',
-                'type' => 'post',
-                'id' => 1,
-            ])
-            ->assertStatus(400);
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson('/api/v1.1/report', [
+            'report_type' => 'invalid_type',
+            'object_type' => 'post',
+            'object_id' => 1,
+        ])
+            ->assertStatus(400)
+            ->assertJsonPath('error_code', 'ERROR_INVALID_PARAMS');
+
+        expect(Report::count())->toBe(0);
     });
 
     it('validates required fields', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/report', [])
-            ->assertUnprocessable();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson('/api/v1.1/report', [])
+            ->assertStatus(400)
+            ->assertJsonPath('error_code', 'ERROR_INVALID_PARAMS');
+
+        expect(Report::count())->toBe(0);
     });
 
     it('requires authentication', function () {
-        $this->postJson('/i/report', [
-            'report' => 'spam',
-            'type' => 'post',
-            'id' => 1,
+        $this->postJson('/api/v1.1/report', [
+            'report_type' => 'spam',
+            'object_type' => 'post',
+            'object_id' => 1,
         ])->assertUnauthorized();
+
+        expect(Report::count())->toBe(0);
     });
 });

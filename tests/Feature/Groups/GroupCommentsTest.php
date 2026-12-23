@@ -182,8 +182,10 @@ it('marks comments from moderators', function () {
     $this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments")->assertOk()->assertJsonPath('data.0.role', 'founder');
 });
 
-it('shows who liked a post to members only', function () {
+it('shows who liked a private group post to members only', function () {
     [$owner, $group, $post] = commentGroup();
+    $group->is_private = true;
+    $group->save();
     $fan = commentMember($group);
     GroupLike::create(['group_id' => $group->id, 'profile_id' => $fan->profile_id, 'status_id' => $post->id]);
 
@@ -196,6 +198,25 @@ it('shows who liked a post to members only', function () {
 
     $stranger = User::factory()->create();
     Passport::actingAs($stranger, ['read']);
+    $this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/likes")->assertForbidden();
+});
+
+it('shows public post likes to signed in nonmembers unless the member list is hidden', function () {
+    [$owner, $group, $post] = commentGroup();
+    $fan = commentMember($group);
+    GroupLike::create(['group_id' => $group->id, 'profile_id' => $fan->profile_id, 'status_id' => $post->id]);
+    $stranger = User::factory()->create();
+    $stranger->refresh();
+    Passport::actingAs($stranger, ['read']);
+
+    $this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/likes")
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $fan->profile_id);
+
+    $group->metadata = ['hide_members' => true];
+    $group->save();
+    GroupService::del($group->id);
+
     $this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/likes")->assertForbidden();
 });
 

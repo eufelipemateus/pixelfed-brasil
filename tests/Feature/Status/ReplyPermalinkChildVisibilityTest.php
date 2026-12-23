@@ -5,27 +5,18 @@ use App\Models\Status;
 use App\Models\User;
 use App\Services\FollowerService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\View;
 
 uses(LazilyRefreshDatabase::class);
-
-beforeEach(function () {
-    // Resolve views from the tree this test lives in, so the permalink page
-    // under assertion is the one shipping alongside it.
-    View::prependLocation(dirname(__DIR__, 3).'/resources/views');
-});
 
 /*
 |--------------------------------------------------------------------------
 | Private child replies must not leak on the reply permalink page
 |--------------------------------------------------------------------------
 |
-| /p/{username}/{id} renders the thread context for a reply, including a
-| preview of the first child reply. That preview must honour the same
-| scope/follower visibility rule applied to the grandparent and parent
-| blocks: a private-scope child's identity, permalink and text may only be
-| shown to the child's author and their followers, never to guests or
-| non-followers.
+| /p/{username}/{id} serves the SPA, which loads child replies from
+| /api/v1.2/statuses/{id}/comments. A private child's identity, permalink
+| and text must be absent for guests and non-followers, and present for
+| the child's author and followers.
 |
 */
 
@@ -66,6 +57,7 @@ function buildThreadWithChild(string $childScope, string $marker, bool $privateA
         'type' => 'reply',
         'in_reply_to_id' => $r->id,
         'in_reply_to_profile_id' => $rOwner->profile_id,
+        'caption' => $marker,
         'rendered' => '<p>'.$marker.'</p>',
     ]);
 
@@ -82,6 +74,13 @@ it('hides a private child reply from a guest', function () {
     $response->assertDontSee($cOwner->profile->username);
     $response->assertDontSee("/p/{$cOwner->profile->username}/{$child->id}");
     $response->assertDontSee($marker);
+
+    $this->getJson("/api/v1.2/statuses/{$r->id}/comments")
+        ->assertOk()
+        ->assertJsonCount(0, 'data')
+        ->assertJsonMissing(['id' => (string) $child->id])
+        ->assertJsonMissing(['username' => $cOwner->username])
+        ->assertDontSee($marker, false);
 });
 
 it('hides a private child reply from a non-follower', function () {
@@ -96,22 +95,35 @@ it('hides a private child reply from a non-follower', function () {
     $response->assertDontSee($cOwner->profile->username);
     $response->assertDontSee("/p/{$cOwner->profile->username}/{$child->id}");
     $response->assertDontSee($marker);
+
+    $this->getJson("/api/v1.2/statuses/{$r->id}/comments")
+        ->assertOk()
+        ->assertJsonCount(0, 'data')
+        ->assertJsonMissing(['id' => (string) $child->id])
+        ->assertJsonMissing(['username' => $cOwner->username])
+        ->assertDontSee($marker, false);
 });
 
 it('shows a private child reply to its author', function () {
     $marker = 'secretauthor'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner] = buildThreadWithChild('private', $marker, true);
+    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner, 'child' => $child] = buildThreadWithChild('private', $marker, true);
 
     $response = $this->actingAs($cOwner)->get("/p/{$rOwner->profile->username}/{$r->id}?fs=1");
 
-    $response->assertOk();
-    $response->assertSee($cOwner->profile->username);
-    $response->assertSee($marker, false);
+    $response->assertOk()->assertViewIs('webui');
+
+    $this->getJson("/api/v1.2/statuses/{$r->id}/comments")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', (string) $child->id)
+        ->assertJsonPath('data.0.account.username', $cOwner->username)
+        ->assertJsonPath('data.0.url', $child->url())
+        ->assertJsonPath('data.0.content', $marker);
 });
 
 it('shows a private child reply to a follower', function () {
     $marker = 'secretfollower'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner] = buildThreadWithChild('private', $marker, true);
+    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner, 'child' => $child] = buildThreadWithChild('private', $marker, true);
 
     $viewer = makeUser();
     Follower::create([
@@ -123,18 +135,30 @@ it('shows a private child reply to a follower', function () {
 
     $response = $this->actingAs($viewer)->get("/p/{$rOwner->profile->username}/{$r->id}?fs=1");
 
-    $response->assertOk();
-    $response->assertSee($cOwner->profile->username);
-    $response->assertSee($marker, false);
+    $response->assertOk()->assertViewIs('webui');
+
+    $this->getJson("/api/v1.2/statuses/{$r->id}/comments")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', (string) $child->id)
+        ->assertJsonPath('data.0.account.username', $cOwner->username)
+        ->assertJsonPath('data.0.url', $child->url())
+        ->assertJsonPath('data.0.content', $marker);
 });
 
 it('shows a public child reply to a guest', function () {
     $marker = 'publicchild'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner] = buildThreadWithChild('public', $marker, false);
+    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner, 'child' => $child] = buildThreadWithChild('public', $marker, false);
 
     $response = $this->get("/p/{$rOwner->profile->username}/{$r->id}");
 
-    $response->assertOk();
-    $response->assertSee($cOwner->profile->username);
-    $response->assertSee($marker, false);
+    $response->assertOk()->assertViewIs('webui');
+
+    $this->getJson("/api/v1.2/statuses/{$r->id}/comments")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', (string) $child->id)
+        ->assertJsonPath('data.0.account.username', $cOwner->username)
+        ->assertJsonPath('data.0.url', $child->url())
+        ->assertJsonPath('data.0.content', $marker);
 });

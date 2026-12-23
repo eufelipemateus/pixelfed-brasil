@@ -4,6 +4,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Models\UserFilter;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -20,12 +21,11 @@ describe('mute', function () {
         $target = User::factory()->create();
         $target->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/mute', [
-                'type' => 'user',
-                'item' => $target->profile_id,
-            ])
-            ->assertOk();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/accounts/{$target->profile_id}/mute")
+            ->assertOk()
+            ->assertJsonPath('muting', true);
 
         expect(UserFilter::where('user_id', $user->profile_id)
             ->where('filterable_id', $target->profile_id)
@@ -38,21 +38,25 @@ describe('mute', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/mute', [
-                'type' => 'user',
-                'item' => $user->profile_id,
-            ])
-            ->assertForbidden();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/accounts/{$user->profile_id}/mute")
+            ->assertUnprocessable()
+            ->assertJsonPath('error', 'You cannot mute yourself');
+
+        expect(UserFilter::where('user_id', $user->profile_id)->exists())->toBeFalse();
     });
 
-    it('validates required fields for mute', function () {
+    it('rejects muting a nonexistent account', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/mute', [])
-            ->assertUnprocessable();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson('/api/v1/accounts/999999999/mute')
+            ->assertNotFound();
+
+        expect(UserFilter::where('user_id', $user->profile_id)->exists())->toBeFalse();
     });
 
     it('unmutes a previously muted user', function () {
@@ -68,12 +72,11 @@ describe('mute', function () {
             'filter_type' => 'mute',
         ]);
 
-        $this->actingAs($user)
-            ->postJson('/i/unmute', [
-                'type' => 'user',
-                'item' => $target->profile_id,
-            ])
-            ->assertOk();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/accounts/{$target->profile_id}/unmute")
+            ->assertOk()
+            ->assertJsonPath('muting', false);
 
         expect(UserFilter::where('user_id', $user->profile_id)
             ->where('filterable_id', $target->profile_id)
@@ -90,12 +93,11 @@ describe('block', function () {
         $target = User::factory()->create();
         $target->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'user',
-                'item' => $target->profile_id,
-            ])
-            ->assertOk();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/accounts/{$target->profile_id}/block")
+            ->assertOk()
+            ->assertJsonPath('blocking', true);
 
         expect(UserFilter::where('user_id', $user->profile_id)
             ->where('filterable_id', $target->profile_id)
@@ -108,12 +110,13 @@ describe('block', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'user',
-                'item' => $user->profile_id,
-            ])
-            ->assertForbidden();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/accounts/{$user->profile_id}/block")
+            ->assertStatus(400)
+            ->assertJsonPath('error', 'You cannot block yourself');
+
+        expect(UserFilter::where('user_id', $user->profile_id)->exists())->toBeFalse();
     });
 
     it('prevents blocking an admin', function () {
@@ -122,23 +125,31 @@ describe('block', function () {
         $admin = User::factory()->admin()->create();
         $admin->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'user',
-                'item' => $admin->profile_id,
-            ])
-            ->assertForbidden();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/accounts/{$admin->profile_id}/block")
+            ->assertStatus(400)
+            ->assertJsonPath('error', 'You cannot block an admin');
+
+        expect(UserFilter::where('user_id', $user->profile_id)->exists())->toBeFalse();
     });
 
-    it('rejects invalid type parameter', function () {
+    it('rejects blocking an account that has migrated', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'invalid',
-                'item' => 1,
-            ])
-            ->assertUnprocessable();
+        $target = User::factory()->create();
+        $target->refresh();
+        $destination = User::factory()->create();
+        $destination->refresh();
+        $target->profile->update(['moved_to_profile_id' => $destination->profile_id]);
+
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/accounts/{$target->profile_id}/block")
+            ->assertUnprocessable()
+            ->assertJsonPath('error', 'Cannot block an account that has migrated!');
+
+        expect(UserFilter::where('user_id', $user->profile_id)->exists())->toBeFalse();
     });
 });

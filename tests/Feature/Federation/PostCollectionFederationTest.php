@@ -279,7 +279,8 @@ describe('actor', function () {
             ->and($actor['@context'][2]['postCollections'])->toBe(['@id' => 'pixelfed:postCollections', '@type' => '@id'])
             ->and($actor['@context'][2]['pinnedCollections'])->toBe(['@id' => 'pixelfed:pinnedCollections', '@type' => '@id'])
             ->and($actor['@context'][2]['canCollect'])->toBe(['@id' => 'pixelfed:canCollect', '@type' => '@id'])
-            ->and($actor)->not->toHaveKey('featuredCollections');
+            ->and($actor['featuredCollections'])->toBe($user->profile->permalink('/featured_collections'))
+            ->and($actor['@context'][2]['featuredCollections'])->toBe(['@id' => 'https://w3id.org/fep/7aa9#featuredCollections', '@type' => '@id']);
     });
 
     it('lists public collections newest first', function () {

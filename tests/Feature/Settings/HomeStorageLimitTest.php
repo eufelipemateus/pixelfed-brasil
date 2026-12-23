@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\Media;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -27,9 +30,9 @@ it('loads settings home when the account-size limit is zero', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->get('/settings/home')
-        ->assertOk();
+    Passport::actingAs($user, ['read']);
+    $this->getJson('/api/v1.2/settings/account')
+        ->assertOk()->assertJsonPath('storage', ['used' => 0, 'limit' => 0, 'percent' => 0]);
 });
 
 it('loads settings home when the account-size limit is an empty string', function () {
@@ -41,9 +44,9 @@ it('loads settings home when the account-size limit is an empty string', functio
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->get('/settings/home')
-        ->assertOk();
+    Passport::actingAs($user, ['read']);
+    $this->getJson('/api/v1.2/settings/account')
+        ->assertOk()->assertJsonPath('storage', ['used' => 0, 'limit' => 0, 'percent' => 0]);
 });
 
 it('loads settings home when account limits are disabled', function () {
@@ -55,9 +58,9 @@ it('loads settings home when account limits are disabled', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->get('/settings/home')
-        ->assertOk();
+    Passport::actingAs($user, ['read']);
+    $this->getJson('/api/v1.2/settings/account')
+        ->assertOk()->assertJsonPath('storage', null);
 });
 
 it('shows the storage bar with a valid account-size limit', function () {
@@ -69,8 +72,19 @@ it('shows the storage bar with a valid account-size limit', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->get('/settings/home')
+    $status = Status::factory()->create(['profile_id' => $user->profile_id]);
+    Media::create([
+        'profile_id' => $user->profile_id,
+        'status_id' => $status->id,
+        'user_id' => $user->id,
+        'media_path' => 'public/m/_v2/'.$user->profile_id.'/'.$status->id.'.jpg',
+        'mime' => 'image/jpeg',
+        'size' => 256000000,
+        'order' => 1,
+    ]);
+
+    Passport::actingAs($user, ['read']);
+    $this->getJson('/api/v1.2/settings/account')
         ->assertOk()
-        ->assertSee('% used');
+        ->assertJsonPath('storage', ['used' => 256000000, 'limit' => 1024000000, 'percent' => 25]);
 });

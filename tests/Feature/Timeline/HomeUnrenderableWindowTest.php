@@ -63,6 +63,7 @@ function unrenderablePhoto(int $profileId, int $minutesAgo, array $overrides = [
 
 it('pages past a window of boosts for a viewer with boosts switched off', function () {
     [$viewer, $author] = unrenderableViewer();
+    $viewer->settings->update(['other' => array_merge($viewer->settings->other ?? [], ['enable_reblogs' => false])]);
     $pid = $viewer->profile_id;
     $stranger = User::factory()->create();
     $stranger->refresh();
@@ -94,5 +95,5 @@ it('pages past a window of boosts for a viewer with boosts switched off', functi
     Passport::actingAs($viewer, ['read']);
     $ids = collect($this->getJson('/api/v1/timelines/home?limit=1')->assertOk()->json())
         ->pluck('id')->map(fn ($id) => (int) $id)->all();
-    expect($ids)->toContain((int) $photo->id);
+    expect($ids)->toBe([(int) $photo->id]);
 });
