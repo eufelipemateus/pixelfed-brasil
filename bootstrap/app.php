@@ -1,6 +1,5 @@
 <?php
 
-use AndreasElia\Analytics\Http\Middleware\Analytics;
 use App\Http\Middleware\AccountInterstitial;
 use App\Http\Middleware\Admin;
 use App\Http\Middleware\Api\Admin as ApiAdmin;
@@ -105,7 +104,6 @@ $app = Application::configure(basePath: dirname(__DIR__))
             PreventRequestForgery::class,
             SubstituteBindings::class,
             CreateFreshApiToken::class,
-            Analytics::class,
             RefreshSessionActivity::class,
             'restricted',
             SuspendedAccount::class,
