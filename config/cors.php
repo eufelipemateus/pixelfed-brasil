@@ -1,5 +1,13 @@
 <?php
 
+$allowedOrigins = array_values(array_unique(array_filter(array_map(
+    'trim',
+    explode(',', (string) env('PF_CORS_ALLOWED_ORIGINS', '')))
+)));
+
+// The official web app is hosted separately from the API instance.
+$allowedOrigins[] = 'https://pixelfed.app.br';
+
 return [
 
     /*
@@ -38,7 +46,7 @@ return [
     /*
      * Matches the request origin. `[*]` allows all origins. Wildcards can be used, eg `*.mydomain.com`
      */
-    'allowed_origins' => array_values(array_filter(array_map('trim', explode(',', (string) env('PF_CORS_ALLOWED_ORIGINS', ''))))),
+    'allowed_origins' => array_values(array_unique($allowedOrigins)),
 
     /*
      * Patterns that can be used with `preg_match` to match the origin.
