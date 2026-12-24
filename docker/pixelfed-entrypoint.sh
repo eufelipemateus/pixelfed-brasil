@@ -77,12 +77,33 @@ bootstrap_infisical() {
 
 prepare_directories() {
     mkdir -p \
-        storage/app \
+        storage/app/public \
         storage/framework/cache \
         storage/framework/sessions \
         storage/framework/views \
         storage/logs \
         bootstrap/cache
+
+    # Keep the bundled default avatars reachable at /storage/avatars/.
+    # Relative links also repair paths copied from the previous installation.
+    if [ -L public/storage ] || [ ! -e public/storage ]; then
+        ln -sfn ../storage/app/public public/storage
+    fi
+}
+
+configure_trusted_proxies() {
+    # This image runs behind Cloudflare -> nginx -> Docker. Laravel's wildcard
+    # trusts only the immediate peer, leaving earlier hops (e.g. ::1) as the IP.
+    # Preserve explicit allowlists and disabled trust configured in Infisical.
+    case "${TRUST_PROXIES-*}" in
+        '*'|'**')
+            TRUST_PROXIES="127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+            # https://www.cloudflare.com/ips/ (verified 2026-12-24)
+            TRUST_PROXIES="$TRUST_PROXIES,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,104.16.0.0/13,104.24.0.0/14,108.162.192.0/18,131.0.72.0/22,141.101.64.0/18,162.158.0.0/15,172.64.0.0/13,173.245.48.0/20,188.114.96.0/20,190.93.240.0/20,197.234.240.0/22,198.41.128.0/17"
+            TRUST_PROXIES="$TRUST_PROXIES,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
+            export TRUST_PROXIES
+            ;;
+    esac
 }
 
 wait_for_database() {
@@ -287,6 +308,7 @@ run_scheduler() {
 role="${1:-app}"
 
 bootstrap_infisical "$@"
+configure_trusted_proxies
 prepare_directories
 wait_for_dependencies
 refresh_caches

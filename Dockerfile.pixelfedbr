@@ -107,12 +107,14 @@ COPY --from=vendor /app/vendor /app/vendor
 COPY --from=assets --chown=www-data:www-data /app/public/build /app/public/build
 
 RUN mkdir -p \
-        /app/storage/app \
+        /app/storage/app/public \
         /app/storage/framework/cache \
         /app/storage/framework/sessions \
         /app/storage/framework/views \
         /app/storage/logs \
         /app/bootstrap/cache \
+    && test -s /app/storage/app/public/avatars/default.jpg \
+    && test -s /app/storage/app/public/avatars/default.png \
     && chown -R www-data:www-data /app/storage /app/bootstrap/cache \
     && chmod -R ug+rwx /app/storage /app/bootstrap/cache \
     && touch /app/.env \

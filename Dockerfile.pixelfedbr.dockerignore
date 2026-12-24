@@ -1,9 +1,11 @@
 # Folders
 .git/
-## local storage of media excluided from image
-!storage/app/public/m/
-storage/app/public/m/*
-storage/app/public/
+## Exclude uploads, but ship the default avatars used by the UI and API.
+storage/app/public/*
+!storage/app/public/avatars/
+storage/app/public/avatars/*
+!storage/app/public/avatars/default.jpg
+!storage/app/public/avatars/default.png
 storage/app/story_archives/
 storage/*.key
 storage/logs/*
@@ -21,6 +23,7 @@ node_modules/
 vendor/
 public/build/
 public/hot
+public/storage
 .ddev/
 #Files
 .gitignore
