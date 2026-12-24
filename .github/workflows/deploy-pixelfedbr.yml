@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - dev
+      #- dev
 
 permissions:
   contents: read
@@ -85,4 +85,4 @@ jobs:
             set -eu
             sudo -n "/usr/bin/deploy.sh" \
               --sha "${{ github.sha }}" \
-              --registry-image "${{ env.REGISTRY_IMAGE }}" 
+              --registry-image "${{ env.REGISTRY_IMAGE }}"

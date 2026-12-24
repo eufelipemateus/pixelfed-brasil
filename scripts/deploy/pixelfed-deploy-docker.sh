@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-DEPLOY_SCRIPT_VERSION="2026-12-23.2"
+DEPLOY_SCRIPT_VERSION="2026-12-24.1"
 echo "Pixelfed deploy script version: $DEPLOY_SCRIPT_VERSION"
 
 DEPLOY_LOCK="${DEPLOY_LOCK:-/var/lock/pixelfed-deploy.lock}"
@@ -56,6 +56,9 @@ PIXELFED_NETWORK="${PIXELFED_NETWORK:-pixelfed-network}"
 HOST_LOG_DIR="${HOST_LOG_DIR:-/var/lib/pixelfed/logs}"
 HOST_LOG_UID="${HOST_LOG_UID:-33}"
 HOST_LOG_GID="${HOST_LOG_GID:-33}"
+HOST_PASSPORT_DIR="${HOST_PASSPORT_DIR:-/etc/pixelfed/passport}"
+HOST_PASSPORT_UID="${HOST_PASSPORT_UID:-33}"
+HOST_PASSPORT_GID="${HOST_PASSPORT_GID:-33}"
 APP_HTTP_PORT="${APP_HTTP_PORT:-8080}"
 
 NEW_IMAGE="$REGISTRY_IMAGE:sha-$SHA"
@@ -98,8 +101,32 @@ done
   exit 1
 }
 
+passport_key_files=(
+  "$HOST_PASSPORT_DIR/oauth-private.key"
+  "$HOST_PASSPORT_DIR/oauth-public.key"
+)
+
+for key_file in "${passport_key_files[@]}"; do
+  [[ -f "$key_file" && -s "$key_file" ]] || {
+    echo "Passport key is missing or empty: $key_file. Restore the existing key pair on the host before deploying." >&2
+    exit 1
+  }
+done
+
+# Keep the same signing keys across releases and rollbacks. Never generate or
+# rotate them during deployment; all services read the host's existing pair.
+chown "$HOST_PASSPORT_UID:$HOST_PASSPORT_GID" "$HOST_PASSPORT_DIR" "${passport_key_files[@]}"
+chmod 0700 "$HOST_PASSPORT_DIR"
+chmod 0600 "${passport_key_files[@]}"
+
 chown -R "$HOST_LOG_UID:$HOST_LOG_GID" "$HOST_LOG_DIR"
 chmod 0775 "$HOST_LOG_DIR"
+
+common_mounts=(
+  -v "$HOST_LOG_DIR:/app/storage/logs"
+  --mount "type=bind,src=$HOST_PASSPORT_DIR/oauth-private.key,dst=/app/storage/oauth-private.key,readonly"
+  --mount "type=bind,src=$HOST_PASSPORT_DIR/oauth-public.key,dst=/app/storage/oauth-public.key,readonly"
+)
 
 printf '%s' "$REGISTRY_PASSWORD" |
   docker login "${REGISTRY_IMAGE%%/*}" \
@@ -166,7 +193,7 @@ common_env=(
 runtime() {
   docker run --rm \
     --network "$PIXELFED_NETWORK" \
-    -v "$HOST_LOG_DIR:/app/storage/logs" \
+    "${common_mounts[@]}" \
     "${common_env[@]}" \
     -e RUN_MIGRATIONS=false \
     "$NEW_IMAGE" \
@@ -247,7 +274,7 @@ start_services() {
     --restart unless-stopped \
     --network "$PIXELFED_NETWORK" \
     -p "127.0.0.1:${APP_HTTP_PORT}:8080" \
-    -v "$HOST_LOG_DIR:/app/storage/logs" \
+    "${common_mounts[@]}" \
     "${common_env[@]}" \
     "$image" \
     app
@@ -256,7 +283,7 @@ start_services() {
     --name pixelfed-worker \
     --restart unless-stopped \
     --network "$PIXELFED_NETWORK" \
-    -v "$HOST_LOG_DIR:/app/storage/logs" \
+    "${common_mounts[@]}" \
     "${common_env[@]}" \
     "$image" \
     worker
@@ -265,7 +292,7 @@ start_services() {
     --name pixelfed-scheduler \
     --restart unless-stopped \
     --network "$PIXELFED_NETWORK" \
-    -v "$HOST_LOG_DIR:/app/storage/logs" \
+    "${common_mounts[@]}" \
     "${common_env[@]}" \
     "$image" \
     scheduler
