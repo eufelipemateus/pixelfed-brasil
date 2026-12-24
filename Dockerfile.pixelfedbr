@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Pixelfed application image. Runtime secrets are injected by the entrypoint
 # from Infisical; no application .env is copied into this image.
 FROM dunglas/frankenphp:1-php8.5 AS php-runtime
@@ -69,6 +70,23 @@ RUN composer install \
         --optimize-autoloader \
     && rm -rf /root/.composer
 
+# Keep the private package scoped to the Brasil image, as in the old deploy.
+ARG PIXELFED_LIB_VERSION
+RUN --mount=type=secret,id=github_token,required=true \
+    : "${PIXELFED_LIB_VERSION:?PIXELFED_LIB_VERSION must be set}" \
+    && test -s /run/secrets/github_token \
+    && COMPOSER_AUTH="$(php -r 'echo json_encode(["github-oauth" => ["github.com" => trim(file_get_contents("/run/secrets/github_token"))]], JSON_THROW_ON_ERROR);')" \
+    && export COMPOSER_AUTH \
+    && composer config repositories.pixelfed-lib vcs https://github.com/eufelipemateus/pixelfed-lib \
+    && composer require "felipemateus/pixelfed-lib:${PIXELFED_LIB_VERSION}" \
+        --update-no-dev \
+        --no-interaction \
+        --no-scripts \
+        --no-progress \
+        --prefer-dist \
+        --optimize-autoloader \
+    && rm -rf /root/.composer
+
 FROM node:24-bookworm-slim AS assets
 
 WORKDIR /app
@@ -84,6 +102,7 @@ ARG APP_VERSION=dev
 ENV PIXELFED_VERSION=${APP_VERSION}
 
 COPY --chown=www-data:www-data . /app
+COPY --from=vendor --chown=www-data:www-data /app/composer.json /app/composer.lock /app/
 COPY --from=vendor /app/vendor /app/vendor
 COPY --from=assets --chown=www-data:www-data /app/public/build /app/public/build
 

@@ -27,6 +27,14 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v7
 
+      - name: Check private package configuration
+        env:
+          CUSTOM_TOKEN: ${{ secrets.CUSTOM_TOKEN }}
+          PIXELFED_LIB_VERSION: ${{ vars.PIXELFED_LIB_VERSION }}
+        run: |
+          : "${CUSTOM_TOKEN:?Configure the CUSTOM_TOKEN secret to access pixelfed-lib}"
+          : "${PIXELFED_LIB_VERSION:?Configure the PIXELFED_LIB_VERSION variable}"
+
       - name: Generate version
         id: version
         run: |
@@ -52,6 +60,9 @@ jobs:
           push: true
           build-args: |
             APP_VERSION=${{ steps.version.outputs.version }}
+            PIXELFED_LIB_VERSION=${{ vars.PIXELFED_LIB_VERSION }}
+          secrets: |
+            "github_token=${{ secrets.CUSTOM_TOKEN }}"
           tags: |
             ${{ env.REGISTRY_IMAGE }}:sha-${{ github.sha }}
             ${{ env.REGISTRY_IMAGE }}:latest
